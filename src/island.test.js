@@ -1,0 +1,75 @@
+import { strict as assert } from 'node:assert';
+import { test } from 'node:test';
+import { coastPoint, doorstep, groundHeight, hillTrail, nearby, pier, pierContains, places, shoreRadii, spawn, walkable, zones } from './island.js';
+import { interiorSpawn, roomExit, roomNearby, rooms, roomWalkable } from './rooms.js';
+
+test('the player starts inland without an interaction prompt', () => {
+  assert.equal(walkable(spawn.x, spawn.z), true);
+  assert.equal(nearby(spawn.x, spawn.z), undefined);
+});
+
+test('entrance prompts stay at the door and exiting returns to a walkable doorstep', () => {
+  for (const place of places) {
+    const position = doorstep(place);
+    assert.equal(walkable(position.x, position.z), true);
+    assert.equal(nearby(position.x, position.z), place);
+    assert.equal(nearby(place.x, place.z - place.depth / 2 - 1), undefined);
+  }
+});
+
+test('the interior of every landmark has a reachable exit and all its furniture interactions', () => {
+  for (const place of places) {
+    const room = rooms[place.id];
+    assert.equal(roomWalkable(room, interiorSpawn.x, interiorSpawn.z), true, place.id);
+    assert.equal(roomNearby(room, interiorSpawn.x, interiorSpawn.z), undefined, place.id);
+    const reached = new Set();
+    const visited = new Set();
+    const queue = [[0, 7]];
+    for (let i = 0; i < queue.length; i++) {
+      const [x, z] = queue[i];
+      const key = `${x},${z}`;
+      if (visited.has(key) || !roomWalkable(room, x / 2, z / 2)) continue;
+      visited.add(key);
+      reached.add(roomNearby(room, x / 2, z / 2));
+      queue.push([x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]);
+    }
+    for (const target of [...room.stops, roomExit]) assert.ok(reached.has(target), `${place.id}: ${target.label}`);
+    for (const item of room.furniture) assert.equal(roomWalkable(room, item.x, item.z), false, place.id);
+  }
+});
+
+test('the shore keeps the player out of the sea at every angle', () => {
+  for (let i = 0; i < 32; i++) {
+    const p = coastPoint(i * Math.PI / 16, .98);
+    if (pierContains(p.x, p.z)) continue;
+    assert.equal(walkable(p.x, p.z), false);
+  }
+});
+
+test('the expanded island connects the village, beach, piazza, viewpoint and pier', () => {
+  assert.ok(shoreRadii[0] * shoreRadii[1] >= 1.9 * 26 * 23);
+  const visited = new Set();
+  const queue = [[spawn.x, spawn.z]];
+  for (let i = 0; i < queue.length; i++) {
+    const [x, z] = queue[i];
+    const key = `${x},${z}`;
+    if (visited.has(key) || !walkable(x, z)) continue;
+    visited.add(key);
+    queue.push([x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]);
+  }
+  for (const { x, z, name } of zones) assert.ok(visited.has(`${x},${z}`), name);
+  assert.ok(visited.has(`0,${Math.floor(pier.end - .4)}`));
+  assert.equal(walkable(4, pier.end - .5), false);
+  assert.equal(walkable(0, pier.end + .5), false);
+  assert.equal(groundHeight(0, pier.end - .5), pier.height);
+  assert.ok(groundHeight(...hillTrail.at(-1)) > groundHeight(...hillTrail[0]) + 3);
+});
+
+test('each landmark has an accessible approach but blocks walking through its walls', () => {
+  for (const p of places) {
+    const door = p.z + p.depth / 2 + 1;
+    assert.equal(walkable(p.x, p.z), false);
+    assert.equal(walkable(p.x, door), true);
+    assert.equal(nearby(p.x, door), p);
+  }
+});

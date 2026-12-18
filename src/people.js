@@ -1,0 +1,269 @@
+import {
+  BoxGeometry, Color, CylinderGeometry, Group, IcosahedronGeometry, InstancedMesh, Matrix4, MeshLambertMaterial,
+  Object3D, Quaternion, Vector3,
+} from 'three';
+import { groundHeight } from './island.js';
+
+const tau = Math.PI * 2;
+const skinShades = ['#d3a07e', '#bf8b62', '#a97755', '#ddaf85', '#906444'];
+const hairShades = ['#49372f', '#584236', '#74736a', '#362e2a', '#885d40'];
+const shared = [new BoxGeometry(), new IcosahedronGeometry(1, 1), new CylinderGeometry(1, .79, 1, 8)];
+const material = new MeshLambertMaterial({ color: '#ffffff', flatShading: true });
+const tint = new Color();
+
+function crowdBatch(capacity) {
+  const group = new Group();
+  const meshes = shared.map(shape => {
+    const mesh = new InstancedMesh(shape, material, capacity);
+    mesh.frustumCulled = false;
+    mesh.count = 0;
+    group.add(mesh);
+    return mesh;
+  });
+  const basis = new Object3D();
+  const matrix = new Matrix4();
+  const segmentStart = new Vector3();
+  const segmentEnd = new Vector3();
+  const direction = new Vector3();
+  const up = new Vector3(0, 1, 0);
+  const rotation = new Quaternion();
+
+  function write(shape, color, root) {
+    const mesh = meshes[shape];
+    const i = mesh.count++;
+    mesh.setMatrixAt(i, matrix.multiplyMatrices(root, basis.matrix));
+    mesh.setColorAt(i, tint.set(color));
+  }
+  return {
+    group,
+    begin() { meshes.forEach(mesh => { mesh.count = 0; }); },
+    commit() {
+      meshes.forEach(mesh => {
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      });
+    },
+    part(root, shape, color, x, y, z, sx, sy, sz, tilt = 0) {
+      basis.position.set(x, y, z);
+      basis.rotation.set(0, 0, tilt);
+      basis.scale.set(sx, sy, sz);
+      basis.updateMatrix();
+      write(shape, color, root);
+    },
+    segment(root, color, a, b, width, shape = 0, depth = width) {
+      segmentStart.fromArray(a);
+      segmentEnd.fromArray(b);
+      direction.subVectors(segmentEnd, segmentStart);
+      const length = direction.length();
+      basis.position.copy(segmentStart).lerp(segmentEnd, .5);
+      basis.scale.set(width, length, depth);
+      basis.quaternion.copy(rotation.setFromUnitVectors(up, direction.normalize()));
+      basis.updateMatrix();
+      write(shape, color, root);
+    },
+  };
+}
+
+function skeleton(batch, root, palette, pose, detail = true) {
+  const [skin, hair, shirt, pants, shoes, accessory] = palette;
+  const hip = pose.hip ?? .91;
+  const leaning = pose.lean ?? 0;
+  const shoulder = hip + .56;
+  const part = (shape, color, x, y, z, sx, sy, sz, tilt) => batch.part(root, shape, color, x, y, z, sx, sy, sz, tilt);
+  const link = (color, a, b, width, shape, depth) => batch.segment(root, color, a, b, width, shape, depth);
+  part(1, pants, 0, hip + .07, 0, .24, .18, .159);
+  part(1, shirt, 0, hip + .33, leaning * .46, .247, .365, .147);
+  part(1, shirt, 0, shoulder - .012, leaning, .276, .12, .145);
+  part(2, skin, 0, shoulder + .09, leaning, .069, .16, .071);
+  const headY = shoulder + .27;
+  const headZ = leaning + .015;
+  part(1, skin, 0, headY, headZ, .14, .181, .139);
+  part(1, hair, 0, headY + .095, headZ - .033, .149, .122, .143, .14);
+  if (detail) {
+    part(1, hair, -.069, headY + .132, headZ + .056, .078, .069, .082, .37);
+    part(1, skin, -.142, headY - .014, headZ, .035, .052, .03);
+    part(1, skin, .142, headY - .014, headZ, .035, .052, .03);
+    part(1, skin, 0, headY - .012, headZ + .129, .034, .047, .045);
+    part(0, '#3f3830', -.049, headY + .018, headZ + .129, .033, .018, .012);
+    part(0, '#3f3830', .049, headY + .018, headZ + .129, .033, .018, .012);
+    part(0, '#925e49', 0, headY - .071, headZ + .107, .054, .012, .02);
+    part(0, '#e6d3b5', 0, shoulder + .015, leaning + .126, .17, .041, .034);
+  }
+  if (accessory === 'cap') {
+    part(1, '#ded0a4', 0, headY + .143, headZ - .018, .148, .107, .148);
+    part(1, '#b99b66', 0, headY + .135, headZ + .112, .131, .023, .154);
+  } else if (accessory === 'apron') {
+    part(0, '#e4d4af', 0, hip + .225, leaning * .5 + .148, .268, .426, .047);
+  } else if (accessory === 'bag') {
+    part(1, '#c19258', 0, hip + .327, leaning * .4 - .171, .186, .25, .114);
+    if (detail) {
+      part(0, '#92694b', 0, hip + .242, leaning * .4 - .272, .208, .079, .026);
+      for (const side of [-1, 1]) part(0, '#b28b56', side * .148, hip + .343, leaning * .62 + .139, .045, .42, .021);
+    }
+  }
+  for (let i = 0; i < 2; i++) {
+    const side = i ? 1 : -1;
+    const driving = (pose.walk ?? 0) * side;
+    const kneeZ = pose.knees ?? driving * .242;
+    const ankleZ = pose.feet ?? driving * .45;
+    const ankleY = pose.ankles ?? (.12 + Math.max(0, -driving) * .18);
+    const knee = [side * .129, Math.max(.24, hip - .398 + Math.max(0, -driving) * .05), kneeZ];
+    const ankle = [side * .137, ankleY, ankleZ];
+    link(pants, [side * .118, hip + .015, 0], knee, .095, 2, .096);
+    link(pants, knee, ankle, .079, 2, .078);
+    part(1, shoes, ankle[0], ankle[1] - .047, ankle[2] + .062, .094, .072, .159);
+    if (detail) part(0, '#d9c5a3', ankle[0], ankle[1] - .091, ankle[2] + .074, .151, .033, .192);
+    const elbow = pose.elbows?.[i] ?? [side * .296, hip + .30, leaning - driving * .27];
+    const hand = pose.hands?.[i] ?? [side * .299, hip + .035, leaning - driving * .44 + .056];
+    const arm = [side * .221, shoulder - .066, leaning];
+    const cuff = arm.map((v, j) => v + (elbow[j] - v) * .63);
+    link(shirt, arm, cuff, .086, 2, .083);
+    link(skin, cuff, elbow, .06, 2, .063);
+    link(skin, elbow, hand, .053, 2, .054);
+    part(1, skin, ...hand, .062, .083, .069);
+  }
+}
+
+const identity = new Matrix4();
+const playerPalette = ['#d5a583', '#493732', '#ac5347', '#4c656b', '#504237', 'bag'];
+
+export function makePlayer() {
+  const batch = crowdBatch(42);
+  function pose(step, activity, still) {
+    batch.begin();
+    skeleton(batch, identity, playerPalette, {
+      hip: .915 + Math.abs(step) * .042 + still * .018,
+      walk: step,
+      lean: activity * .055 + still * .018,
+    });
+    batch.commit();
+  }
+  pose(0, 0, 0);
+  batch.group.scale.setScalar(1.08);
+  return { player: batch.group, pose };
+}
+
+const cast = [
+  { action: 'fish', x: -2.42, z: 36.9, yaw: -1.4, shirt: '#668b89', pants: '#566460', hat: 'cap' },
+  { action: 'fish', x: 2.36, z: 38.1, yaw: 1.23, shirt: '#9a664a', pants: '#5c7275', hat: 'cap' },
+  { action: 'mend', x: -4.1, z: 28.4, yaw: -.21, shirt: '#807754', pants: '#756354', hat: 'cap' },
+  { action: 'mend', x: 4.58, z: 28.05, yaw: .09, shirt: '#a15748', pants: '#67685b' },
+  { action: 'carry', x: -3.2, z: 25.8, dx: 1.25, dz: 4.7, shirt: '#587c7b', pants: '#665342' },
+  { action: 'pull', x: 2.32, z: 34.26, yaw: 1.28, shirt: '#bc855e', pants: '#63747a', hat: 'cap' },
+  { action: 'sell', x: -5.65, z: 27.25, yaw: Math.PI, shirt: '#a46453', pants: '#596567', hat: 'apron' },
+  { action: 'sell', x: 6.31, z: 27.25, yaw: Math.PI, shirt: '#687b75', pants: '#6f5c4d', hat: 'apron' },
+  { action: 'row', x: -9.4, z: 39, shirt: '#b17552', pants: '#66716d', hat: 'cap' },
+  { action: 'chat', x: -16.62, z: 4.62, yaw: 1.4, shirt: '#c48662', pants: '#6c6657' },
+  { action: 'chat', x: -15.42, z: 4.68, yaw: -1.7, shirt: '#687d88', pants: '#684f4c' },
+  { action: 'kid', x: -21.65, z: 7.42, dx: 1.5, dz: .72, shirt: '#aa6655', pants: '#66827b', scale: .68, ball: true },
+  { action: 'kid', x: -21.05, z: 7.65, dx: 1.3, dz: .62, shirt: '#d6a357', pants: '#646c89', scale: .63 },
+  { action: 'walk', x: -8.65, z: 9.15, dx: 6, dz: .28, shirt: '#9d775a', pants: '#617c73', hat: 'bag' },
+  { action: 'walk', x: 12.2, z: 12.5, dx: 5.3, dz: .26, shirt: '#bd835e', pants: '#5d6b76' },
+  { action: 'sun', x: 21.65, z: 16.12, yaw: -.22, shirt: '#b86251', pants: '#688487' },
+  { action: 'walk', x: 23.8, z: 17.6, dx: 2.6, dz: .07, shirt: '#c99867', pants: '#69736c' },
+  { action: 'chat', x: -7.05, z: 7.16, yaw: .15, hint: 'Cerchi aiuto con un sito? Passa dall’officina.', shirt: '#7d8e69', pants: '#685d56' },
+  { action: 'chat', x: 10.55, z: 6.3, yaw: -.65, hint: 'Nella galleria trovi i progetti di Piero.', shirt: '#bc9065', pants: '#6b707f' },
+  { action: 'chat', x: 12.5, z: -5.6, yaw: -.7, hint: 'Nel faro trovi i contatti di Piero.', shirt: '#81968a', pants: '#746455', hat: 'cap' },
+];
+
+export function makeVillagers(scene) {
+  const batch = crowdBatch(960);
+  const actor = new Object3D();
+  const props = new Matrix4();
+  scene.add(batch.group);
+  const villagers = cast.map((person, i) => ({
+    ...person, phase: i * 1.37, scale: person.scale ?? (.92 + .045 * (i % 4)),
+    palette: [skinShades[i % 5], hairShades[(i + 2) % 5], person.shirt, person.pants, '#58483c', person.hat],
+  }));
+
+  function paint(time, camera, rowboat, playing) {
+    batch.begin();
+    for (const p of villagers) {
+      const t = time + p.phase;
+      let x = p.x, z = p.z, yaw = p.yaw ?? 0;
+      let pitch = 0;
+      const wave = Math.sin(t * 2.8);
+      let pose = { hip: .92 + wave * .009, lean: wave * .015 };
+      if (p.dx) {
+        const cycle = t * (p.action === 'kid' ? 1.42 : .46);
+        x += Math.sin(cycle) * p.dx;
+        z += Math.sin(cycle) * p.dz;
+        yaw = Math.atan2(p.dx * Math.cos(cycle), p.dz * Math.cos(cycle));
+        pose = { walk: Math.sin(t * (p.action === 'kid' ? 12 : 7)) * .72, hip: .94 + Math.abs(wave) * .025, lean: .044 };
+      }
+      let y = groundHeight(x, z) + .022;
+      const distance = camera.position.distanceToSquared(actor.position.set(x, y, z));
+      if (playing && distance > 58 ** 2) continue;
+      if (p.action === 'fish') {
+        pose.hands = [[-.13, 1.09 + wave * .022, .37], [.22, 1.16 + wave * .06, .41]];
+        pose.elbows = [[-.31, 1.13, .14], [.35, 1.17, .15]];
+      } else if (p.action === 'mend') {
+        pose.hip = .66;
+        pose.lean = .18;
+        pose.knees = .26;
+        pose.hands = [[-.13 + wave * .08, .83, .53], [.14, .77 + wave * .1, .43]];
+        pose.elbows = [[-.32, .82, .22], [.33, .85, .2]];
+      } else if (p.action === 'carry' || p.action === 'pull') {
+        pose.lean = p.action === 'pull' ? -.1 + wave * .065 : .047;
+        pose.elbows = [[-.31, 1.1, .12], [.31, 1.1, .12]];
+        pose.hands = [[-.27, 1.1, .43], [.27, 1.1, .43]];
+      } else if (p.action === 'sell') {
+        pose.elbows = [[-.33, 1.11, .28], [.31, 1.18, .20]];
+        pose.hands = [[-.2, 1.12, .54], [.19 + wave * .13, 1.24 + wave * .14, .55]];
+      } else if (p.action === 'chat') {
+        pose.elbows = [[-.29, 1.15, .06], [.32, 1.18, .18]];
+        pose.hands = [[-.28, .95, .14], [.30 + wave * .11, 1.14 + wave * .16, .38]];
+      } else if (p.action === 'sun') {
+        y = .137;
+        pitch = -Math.PI / 2;
+        pose.elbows = [[-.38, 1.26, .10], [.38, 1.26, .10]];
+        pose.hands = [[-.21, 1.56, .04], [.21, 1.53, .04]];
+      } else if (p.action === 'row') {
+        x = rowboat.position.x;
+        z = rowboat.position.z;
+        y = rowboat.position.y + .16;
+        yaw = rowboat.rotation.y;
+        pose = {
+          hip: .39, knees: .42, feet: .52, ankles: .057, lean: wave * .085,
+          elbows: [[-.39, .75, .05], [.39, .75, .05]],
+          hands: [[-.55, .69 + wave * .06, .22 + wave * .19], [.55, .69 + wave * .06, .22 + wave * .19]],
+        };
+      }
+      actor.position.set(x, y, z);
+      actor.rotation.set(pitch * Math.cos(yaw), yaw, pitch * -Math.sin(yaw));
+      actor.scale.setScalar(p.scale);
+      actor.updateMatrix();
+      skeleton(batch, actor.matrix, p.palette, pose, playing && distance < 25 ** 2);
+      const prop = (shape, color, ...sizes) => batch.part(actor.matrix, shape, color, ...sizes);
+      const link = (color, a, b, width) => batch.segment(actor.matrix, color, a, b, width);
+      if (p.action === 'fish') {
+        const tip = [.18, 1.83 + wave * .17, 2.24];
+        link('#8b6448', pose.hands[1], tip, .034);
+        link('#d1c9a2', tip, [.13, -.13, 2.26], .013);
+        prop(1, '#bf5c4a', .13, -.1, 2.26, .055, .072, .053);
+      } else if (p.action === 'carry') {
+        prop(0, '#ad8357', 0, 1.12, .47, .58, .34, .34);
+        prop(0, '#815f47', 0, 1.14, .65, .56, .052, .026);
+      } else if (p.action === 'pull') {
+        link('#ac9264', pose.hands[1], [.3, -.05, 2.8], .032);
+      } else if (p.action === 'row') {
+        for (let i = 0; i < 2; i++) {
+          const side = i ? 1 : -1;
+          const end = [side * 1.42, -.27 + wave * .14, .08 - wave * .59];
+          link('#a88055', pose.hands[i], end, .041);
+          batch.segment(actor.matrix, '#d2a774', end, [end[0] + side * .31, end[1] - .08, end[2]], .075, 0, .18);
+        }
+      } else if (p.ball) {
+        props.makeTranslation(x - .41, y + .16 + Math.abs(Math.sin(t * 6)) * .62, z + .6);
+        batch.part(props, 1, '#e6aa63', 0, 0, 0, .157, .157, .157);
+      }
+    }
+    batch.commit();
+  }
+
+  function hint(x, z) {
+    const person = villagers.find(p => p.hint && Math.hypot(p.x - x, p.z - z) < 3.1);
+    return person && { x: person.x, y: groundHeight(person.x, person.z) + 2.15 * person.scale, z: person.z, text: person.hint };
+  }
+  return { paint, hint };
+}

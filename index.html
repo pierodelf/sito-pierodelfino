@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Realizzazione siti web a Cagliari | Piero Delfino</title>
+    <meta name="description" content="Siti WordPress ed e-commerce su misura a Cagliari. Con Piero Delfino hai un unico referente per preventivo, sviluppo, SEO locale e assistenza.">
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="it_IT">
+    <meta property="og:site_name" content="Piero Delfino Webmaster">
+    <meta property="og:title" content="Realizzazione siti web a Cagliari | Piero Delfino">
+    <meta property="og:description" content="Siti WordPress ed e-commerce su misura a Cagliari. Con Piero Delfino hai un unico referente per preventivo, sviluppo, SEO locale e assistenza.">
+    <meta property="og:image" content="https://pierodelfino.it/wp-content/uploads/2022/04/LOGO-PIERO-DELFINO-scaled-1024x231.png">
+    <meta property="og:image:width" content="1024">
+    <meta property="og:image:height" content="231">
+    <meta property="og:image:alt" content="Logo Piero Delfino Webmaster">
+    <meta name="theme-color" content="#252e28">
+    <link rel="icon" href="/isola.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/src/style.css">
+  </head>
+  <body>
+    <a class="skip-link" href="#versione-classica">Vai ai contenuti</a>
+    <header class="masthead">
+      <a class="brand" href="./" aria-label="Piero Delfino Webmaster, pagina iniziale">
+        <img src="/piero-delfino.png" width="223" height="50" alt="Piero Delfino Webmaster">
+      </a>
+      <span class="masthead-note"><span aria-hidden="true">✦</span> Dal web al Mediterraneo</span>
+      <a class="classic-link" href="#versione-classica">Versione classica <span aria-hidden="true">↗</span></a>
+    </header>
+    <main>
+      <div id="experience" hidden>
+        <div class="shell" id="shell">
+          <div class="scene" id="scene" role="region" tabindex="-1" aria-label="Scenario dell’isola">
+            <canvas id="world" aria-hidden="true"></canvas>
+            <p id="loading" class="loading" role="status">Preparazione dell’isola…</p>
+            <div class="world-tag"><span aria-hidden="true"></span> <b id="world-location">MONDO 01 / SARDEGNA</b></div>
+            <p class="sr-only" id="room-status" role="status"></p>
+            <button type="button" class="scene-action" id="ambient" aria-pressed="true">Animazioni ambientali</button>
+            <div id="markers" aria-hidden="true"></div>
+            <p id="villager-hint" class="villager-hint" aria-hidden="true" hidden></p>
+            <div class="compass" aria-hidden="true">
+              <span>N</span><b id="compass-needle">↑</b>
+            </div>
+            <div class="game-controls" id="game-controls" hidden>
+              <div class="joystick" id="joystick" aria-hidden="true"><div id="stick"></div></div>
+              <div class="look-buttons" role="group" aria-label="Ruota la visuale">
+                <button type="button" data-look="-1" aria-label="Ruota la visuale a sinistra">↶</button>
+                <button type="button" data-look="1" aria-label="Ruota la visuale a destra">↷</button>
+              </div>
+              <button type="button" class="near-button" id="near-button" hidden></button>
+              <button type="button" class="scene-action" id="exit-room" hidden><span aria-hidden="true">↪</span> Esci dal locale</button>
+            </div>
+            <div class="door-fade" id="door-fade" aria-hidden="true"></div>
+          </div>
+          <div class="intro" id="intro">
+            <p class="eyebrow"><span class="index">01</span> EDIZIONE ESPLORABILE</p>
+            <h1>L’isola <em>di Piero.</em></h1>
+            <p class="intro-copy">Un sito da visitare a piedi. Fai un giro tra il porto, la spiaggia e il borgo. Incontra gli abitanti e scopri i progetti e i servizi per il web di Piero Delfino.</p>
+            <button type="button" class="primary" id="start" disabled>Esplora l’isola <span aria-hidden="true">↗</span></button>
+            <p class="intro-tip"><span aria-hidden="true">◇</span> Niente da scaricare. Si gioca nel browser.</p>
+          </div>
+          <div class="minimap" id="minimap" aria-hidden="true">
+            <svg id="map-svg" viewBox="0 0 100 100">
+              <path id="map-island" fill="#b8ba81" stroke="#f0d4a1" stroke-width="3" stroke-linejoin="round"/>
+              <path id="map-pier" fill="none" stroke="#e8c394" stroke-width="3" stroke-linecap="round"/>
+              <g id="map-places"></g>
+              <path id="map-player" d="M0-5 3 3 0 1.5-3 3Z" fill="#fffdf2" stroke="#262f29" stroke-width="1"/>
+            </svg>
+          </div>
+        </div>
+        <div class="field-guide">
+          <div class="help-copy">
+            <p class="eyebrow">GUIDA DI BORDO</p>
+            <p><span class="desktop-help"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> o frecce per muoverti · trascina per ruotare · <kbd>E</kbd> per entrare e interagire · <kbd>Esc</kbd> per uscire</span><span class="touch-help">Muoviti con il joystick, trascina per ruotare e tocca il pulsante che compare vicino alle porte e agli oggetti.</span></p>
+            <p>Dal punto di partenza, il porto è a sud, la spiaggia a est e la piazza a ovest. Dalla piazza, segui il sentiero a nord-ovest per il belvedere.</p>
+          </div>
+          <nav class="destinations" aria-label="Accesso diretto alle tappe">
+            <a href="#servizi"><span aria-hidden="true">01</span> Servizi</a>
+            <a href="#portfolio"><span aria-hidden="true">02</span> Portfolio</a>
+            <a href="#chi-sono"><span aria-hidden="true">03</span> Chi sono</a>
+            <a href="#contatti"><span aria-hidden="true">04</span> Contatti</a>
+            <a href="#risorse"><span aria-hidden="true">05</span> Risorse</a>
+          </nav>
+        </div>
+      </div>
+      <section class="classic" id="versione-classica" tabindex="-1" aria-labelledby="classic-title">
+        <p class="eyebrow">CAGLIARI · SARDEGNA</p>
+        <h1 id="classic-title">Piero Delfino <em>Webmaster.</em></h1>
+        <p>Sviluppo siti WordPress ed e-commerce su misura. Lavoro da Cagliari e seguo progetti in tutta Italia, anche da remoto.</p>
+        <p id="fallback" role="status" hidden>L’isola 3D non è disponibile su questo dispositivo. Puoi trovare qui tutti i contenuti.</p>
+        <button class="primary" id="return" type="button" hidden>Torna all’isola <span aria-hidden="true">↗</span></button>
+        <nav class="classic-nav" aria-label="Indice dei contenuti">
+          <a href="#servizi">Servizi</a><a href="#portfolio">Portfolio</a><a href="#chi-sono">Chi sono</a><a href="#contatti">Contatti</a><a href="#risorse">Risorse utili</a>
+        </nav>
+        <section class="entry" id="servizi">
+          <p class="place-name">01 / L’OFFICINA</p>
+          <h2>Servizi</h2>
+          <div class="entry-content">
+            <p>Soluzioni web e digitali per aziende, enti e professionisti.</p>
+            <ul class="services">
+              <li><strong>Sviluppo web</strong> — siti WordPress, e-commerce, siti vetrina, landing page e marketplace.</li>
+              <li><strong>Assistenza e manutenzione</strong> — aggiornamenti e supporto tecnico per siti WordPress.</li>
+              <li><strong>SEO e pubblicità online</strong> — SEO locale e tecnica, contenuti e campagne Google Ads e Social Ads.</li>
+              <li><strong>Strumenti Google</strong> — Analytics 4, Tag Manager, Search Console e Google Cloud.</li>
+              <li><strong>Server e sicurezza</strong> — gestione di DNS, server e backup, monitoraggio e rimozione malware.</li>
+              <li><strong>Email e telecomunicazioni</strong> — email aziendale, email marketing, sistemi VoIP, routing e centralini virtuali.</li>
+              <li><strong>Estrazione dati e automazioni</strong> — raccolta e pulizia di dati, analisi di problemi tecnici e automazione dei processi.</li>
+              <li><strong>Formazione</strong> — <a href="https://pierodelfino.it/corso-seo-per-principianti/">corso SEO per principianti</a> per enti e professionisti.</li>
+            </ul>
+            <p><a href="https://pierodelfino.it/servizi-per-il-web-a-cagliari/">Tutti i servizi sul sito originale ↗</a></p>
+          </div>
+        </section>
+        <section class="entry" id="portfolio">
+          <p class="place-name">02 / LA GALLERIA</p>
+          <h2>Portfolio</h2>
+          <div class="entry-content">
+            <p>Una selezione di progetti realizzati, dai siti web ai marketplace.</p>
+            <ul class="project-list">
+              <li><a href="https://pierodelfino.it/portfolio/ascensoristi/">Ascensoristi</a><span>Sito web</span></li>
+              <li><a href="https://pierodelfino.it/portfolio/ascensoristi-for-jobs/">Ascensoristi for Jobs</a><span>Sito web</span></li>
+              <li><a href="https://pierodelfino.it/portfolio/ascensoristi-for-shop/">Ascensoristi for Shop</a><span>Marketplace</span></li>
+              <li><a href="https://pierodelfino.it/portfolio/cucina-a-domicilio/">Cucina a domicilio</a><span>Marketplace</span></li>
+              <li><a href="https://pierodelfino.it/portfolio/ciucani-srl/">Ciucani Srl</a><span>E-commerce</span></li>
+              <li><a href="https://pierodelfino.it/portfolio/ancona-parcheggi/">Ancona Parcheggi</a><span>Sito web</span></li>
+              <li><a href="https://pierodelfino.it/portfolio/studio-medico-cognigni/">Studio Medico Cognigni</a><span>Sito web, landing page e SEO</span></li>
+              <li><a href="https://pierodelfino.it/portfolio/x-lab-academy/">X Lab Academy</a><span>Sito web, monitoraggio e SEO</span></li>
+            </ul>
+            <p><a href="https://pierodelfino.it/portfolio/">Portfolio completo ↗</a></p>
+          </div>
+        </section>
+        <section class="entry" id="chi-sono">
+          <p class="place-name">03 / LA CASA DI PIERO</p>
+          <h2>Chi sono</h2>
+          <div class="entry-content">
+            <p>Sono Piero Delfino, webmaster freelance e sviluppatore web a Cagliari. Realizzo siti professionali ed e-commerce per clienti in tutta Italia, anche da remoto.</p>
+            <p>Per i progetti che lo richiedono, collaboro con fotografi, social media manager, specialisti SEO e copywriter. Mi occupo anche di individuare e prevenire problemi tecnici prima e dopo la pubblicazione del sito.</p>
+            <p>Parlo italiano, inglese e spagnolo.</p>
+            <p><a href="https://pierodelfino.it/chi-sono/">Profilo completo sul sito originale ↗</a></p>
+          </div>
+        </section>
+        <section class="entry" id="contatti">
+          <p class="place-name">04 / IL FARO</p>
+          <h2>Contatti</h2>
+          <div class="entry-content">
+            <p>Per informazioni, collaborazioni o un preventivo, puoi chiamarmi o scrivermi.</p>
+            <address>Via Ogliastra 23, 09121 Cagliari (CA)<br>P. IVA 02387060441</address>
+            <ul class="contact-list">
+              <li><a href="tel:+393408630775">Chiama: +39 340 8630 775</a></li>
+              <li><a href="mailto:info@pierodelfino.it">Scrivi: info@pierodelfino.it</a></li>
+              <li><a href="https://wa.me/393408630775">Scrivi su WhatsApp ↗</a></li>
+              <li><a href="https://pierodelfino.it/contatti/">Modulo di contatto sul sito originale ↗</a></li>
+            </ul>
+          </div>
+        </section>
+        <section class="entry" id="risorse">
+          <p class="place-name">05 / LA BIBLIOTECA</p>
+          <h2>Risorse utili</h2>
+          <div class="entry-content">
+            <p>Guide e articoli di Piero Delfino su WordPress, e-commerce e strumenti per il web.</p>
+            <ul class="articles">
+              <li><a href="https://pierodelfino.it/differenza-tra-google-tag-manager-server-side-e-google-tag-manager-classico-guida-dettagliata/">Differenza tra Google Tag Manager Server-Side e Google Tag Manager Classico: Guida Dettagliata</a></li>
+              <li><a href="https://pierodelfino.it/esperto-woocommerce-cagliari-sardegna/">Esperto WooCommerce a Cagliari e in Sardegna</a></li>
+              <li><a href="https://pierodelfino.it/consulenza-wordpress/">Consulenza WordPress: quando serve e cosa chiedere</a></li>
+              <li><a href="https://pierodelfino.it/sito-web-aziendale-richieste-cagliari/">Sito web aziendale a Cagliari: come capire se porta richieste</a></li>
+              <li><a href="https://pierodelfino.it/realizzazione-ecommerce-sassari/">Realizzazione e-commerce a Sassari: dal catalogo al primo ordine</a></li>
+              <li><a href="https://pierodelfino.it/programmatore-wordpress-cagliari/">Programmatore WordPress a Cagliari: plugin, integrazioni e sviluppo su misura</a></li>
+            </ul>
+            <p><a href="https://pierodelfino.it/risorse-utili/">Tutti gli articoli ↗</a></p>
+          </div>
+        </section>
+      </section>
+    </main>
+    <footer class="footer">
+      <span>Piero Delfino Webmaster <span class="footer-separator">/</span> Cagliari</span>
+      <a href="https://pierodelfino.it/privacy-policy/">Privacy</a>
+      <a href="https://pierodelfino.it/cookie-policy/">Cookie</a>
+      <a href="https://pierodelfino.it/">Sito originale ↗</a>
+    </footer>
+    <dialog id="panel" aria-labelledby="panel-title">
+      <div class="panel-bar">
+        <p class="place-name" id="panel-place"></p>
+        <form method="dialog"><button class="panel-close" autofocus>Chiudi <span aria-hidden="true">×</span></button></form>
+      </div>
+      <h2 id="panel-title"></h2>
+      <div id="panel-content"></div>
+    </dialog>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
