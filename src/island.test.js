@@ -4,6 +4,7 @@ import { coastPoint, doorstep, fort, groundHeight, hillTrail, nearby, pier, pier
 import { interiorSpawn, roomExit, roomNearby, rooms, roomWalkable } from './rooms.js';
 import { destinations, directionsFromPiazza, fountain, hinterland, nuraghi, nuragicLobes, osteria, signpost, terrainHeight, trabocchi, traboccoPoint } from './island.js';
 import { netHeight } from './trabocchi.js';
+import { hitchingRail, porchPosts, villageHouses, waterTrough } from './island.js';
 
 test('the player starts inland without an interaction prompt', () => {
   assert.equal(walkable(spawn.x, spawn.z), true);
@@ -53,6 +54,18 @@ test('the piazza signpost points toward actual destinations and keeps a clear wa
     assert.ok(Math.abs(signpost.z + Math.cos(board.angle) * length - point.z) < .001);
   }
   for (const pub of [osteria, tavern]) assert.equal(rooms[pub.id].stops[0].section, 'contatti');
+});
+
+test('western houses and porch posts block walking without closing the plaza or the doors', () => {
+  for (const prop of [...villageHouses, hitchingRail, waterTrough]) {
+    assert.equal(walkable(prop.x, prop.z), false);
+  }
+  for (const place of destinations.filter(lot => lot.id !== 'contatti')) {
+    for (const post of porchPosts(place)) assert.equal(walkable(post.x, post.z), false, place.id);
+    const door = doorstep(place);
+    assert.ok(walkable(door.x, door.z), place.id);
+  }
+  for (let x = -21.25; x <= -17; x += .25) assert.ok(walkable(x, 6.4), x);
 });
 
 test('the shore keeps the player out of the sea at every angle', () => {

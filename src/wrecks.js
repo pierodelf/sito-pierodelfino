@@ -1,6 +1,6 @@
 import { wrecks } from './island.js';
 
-export function sculptWrecks({ beam, block, column, crate, gem, sail }) {
+export function sculptWrecks({ beam, block, column, crate, gem, triangle }) {
   for (const site of wrecks) {
     const { x, z, id, yaw } = site;
     const sin = Math.sin(yaw), cos = Math.cos(yaw);
@@ -47,7 +47,8 @@ export function sculptWrecks({ beam, block, column, crate, gem, sail }) {
       rail(timber, [3.16, 5.24, -.14], [1.52, .4, -3.8], .035);
       const rag = [[-1.95, 4.48, .55], [3.12, 5.18, -.13], [2.66, 3.38, .41], [1.8, 3.95, .36],
         [1.3, 2.86, .37], [.68, 3.52, .49], [0, 3.08, .59], [-.52, 3.74, .63], [-1.29, 3.31, .78]];
-      for (let i = 1; i < rag.length; i++) sail(i % 2 ? '#c2b092' : '#ab9677', at(...rag[i - 1]), at(...rag[i]), at(.25, 4.49, .84));
+      for (let i = 1; i < rag.length; i++) triangle(i % 2 ? '#c2b092' : '#ab9677',
+        at(...rag[i - 1]), at(...rag[i]), at(.25, 4.49, .84), true);
     } else if (reef) {
       gem('#747e73', ...at(.3, .14, -.31), 2.7, 2.2, 2.4, yaw);
       gem('#889189', ...at(-1.92, .08, .28), 1.5, 1.45, 2.08, yaw + .3);

@@ -1,6 +1,6 @@
 import {
   AmbientLight, BoxGeometry, BufferGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry,
-  DirectionalLight, DoubleSide, Float32BufferAttribute, Fog, IcosahedronGeometry, InstancedMesh, Mesh,
+  DirectionalLight, Float32BufferAttribute, Fog, IcosahedronGeometry, InstancedMesh, Mesh,
   MeshLambertMaterial, Object3D, PerspectiveCamera, Scene, TorusGeometry, Vector3, WebGLRenderer,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -16,6 +16,7 @@ import { interiorSpawn, roomNearby, rooms, roomWalkable } from './rooms.js';
 import { makeSigns } from './signs.js';
 import { makeSharks } from './sharks.js';
 import { makeTrabocchi, sculptTrabocchi } from './trabocchi.js';
+import { sculptWestern } from './western.js';
 import { sculptZones } from './zones.js';
 import { sculptWrecks } from './wrecks.js';
 
@@ -78,7 +79,7 @@ function makeLandscape(scene) {
 function sculpt(scene) {
   const random = randomizer();
   const batches = new Map();
-  const staticMaterial = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, flatShading: true });
+  const staticMaterial = new MeshLambertMaterial({ vertexColors: true, flatShading: true });
   const staticColor = new Color();
   const staticIdentity = new Object3D().matrix;
   function batch(shape, matrix, color, x, z) {
@@ -193,114 +194,32 @@ function sculpt(scene) {
     }
     for (const side of [-1, 1]) block(colors.wood, x + side * width * .47, y * .49, z + deep * .92, .08, y, .08);
   }
-  for (const p of places) {
-    const { x, z, width: w, depth: d, height: h, color, roof } = p;
+  function lighthouse({ x, z, width: w, depth: d, color, roof }) {
     slab(colors.shadow, x + .55, z - .35, w * .77, d * .84, .15, .01);
     slab('#cfb880', x, z + d / 2 + .4, w * .6, 1.18);
-    const front = z + d / 2;
-    if (p.id === 'contatti') {
-      piece(round, '#a09a84', x, .29, z, 2.17, .58, 2.17);
-      piece(round, '#cfc3a2', x, .56, z, 1.99, .28, 1.99);
-      for (let j = 0; j < 6; j++) {
-        const radius = 1.61 - j * .062;
-        piece(round, j === 1 || j === 4 ? '#b26150' : color, x, .58 + j * .94 + .47, z, radius, .94, radius);
-      }
-      piece(round, '#f0d8af', x, 6.37, z, 1.5, .35, 1.5);
-      piece(round, '#3e6560', x, 6.99, z, 1.04, .9, 1.04);
-      for (let i = 0; i < 8; i++) {
-        const a = i * Math.PI / 4;
-        block('#ecd8b0', x + Math.cos(a) * 1.04, 7, z + Math.sin(a) * 1.04, .07, .85, .07);
-        block('#456865', x + Math.cos(a) * 1.46, 6.63, z + Math.sin(a) * 1.46, .066, .42, .066);
-        block('#456865', x + Math.cos(a + .39) * 1.36, 6.81, z + Math.sin(a + .39) * 1.36, 1.11, .055, .055, -a - 1.96);
-      }
-      piece(cone, roof, x, 7.81, z, 1.35, .85, 1.35);
-      piece(rock, '#e8c483', x, 8.28, z, .13, .17, .13);
-      block('#456865', x, .89, z + 1.63, .82, 1.73, .14);
-      piece(arch, '#456865', x, 1.71, z + 1.63, .41, .38, .16);
-      lantern(x + .68, 1.75, z + 1.51);
-      windowAt(x, 3.02, z + 1.45, .31, .55, '#a15b4a');
-      windowAt(x, 4.85, z + 1.34, .31, .55, '#a15b4a');
-    } else {
-      block('#ccb68e', x, .22, z, w + .23, .44, d + .2);
-      const roofRise = p.id === 'servizi' ? .71 : p.id === 'chi-sono' ? 1.36 : 1.02;
-      const eaves = h - roofRise;
-      block(color, x, eaves / 2, z, w, eaves, d);
-      block('#e7cfa9', x, eaves - .045, z, w + .17, .16, d + .19);
-      for (const side of [-1, 1]) {
-        for (let i = 0; i < 5; i++) {
-          block(i % 2 ? '#b69a76' : '#cfb28a', x + side * (w / 2 - .17 - .105 * (i % 2)),
-            .54 + .221 * i, front + .025, .34 + .21 * (i % 2), .19, .14);
-        }
-        if (p.id === 'servizi' || p.id === 'chi-sono') {
-          block('#765542', x + side * (w / 2 - .19), (eaves + .47) / 2, front + .047, .15, eaves - .47, .14);
-        }
-      }
-      if (p.id === 'portfolio') {
-        piece(ridge, roof, x, eaves + roofRise / 2 - .05, z, (w + .52) / 1.74, roofRise, d + .5, Math.PI / 2);
-        for (const side of [-1, 1]) block('#9c5d46', x, eaves + .48, z + side * .99, w + .52, .095, .07);
-      } else if (p.id === 'risorse') {
-        block('#72897d', x, eaves + .22, z, w + .44, .34, d + .45);
-        for (const side of [-1, 1]) {
-          block(color, x + side * (w / 2 - .12), eaves + .55, z, .25, .65, d + .21);
-          block('#e2d6b2', x, eaves + .9, z + side * (d / 2), w + .2, .13, .23);
-        }
-        block(color, x, eaves + .55, front, w, .65, .19);
-      } else {
-        piece(ridge, roof, x, eaves + roofRise / 2 - .025, z, w + .42, roofRise, (d + .56) / 1.74);
-      }
-      const door = p.id === 'servizi' ? '#466d69' : p.id === 'portfolio' ? '#6d6150' : p.id === 'risorse' ? '#536e83' : '#8e554a';
-      const double = p.id === 'portfolio' || p.id === 'servizi';
-      block(colors.wood, x, .87, front + .015, double ? 1.37 : 1, 1.75, .09);
-      block(door, x, .86, front + .075, double ? 1.18 : .82, 1.59, .05);
-      if (double) block('#dac597', x, .86, front + .105, .038, 1.6, .017);
-      piece(rock, '#ebcd87', x + .18, .83, front + .118, .045, .045, .045);
-      block('#8f8367', x, .1, front + .31, 1.12, .2, .55);
-      if (p.id === 'servizi') {
-        awning(x, 2.24, front, 4.82, 1.07, ['#d9d1a5', '#688e83']);
-        windowAt(x - 1.83, 1.37, front, .71, .7);
-        windowAt(x + 1.82, 1.37, front, .71, .7);
-        crate(x - 2.72, front + 1.01); crate(x - 2.58, front + .48, .68);
-        for (let i = 0; i < 6; i++) {
-          block('#a18761', x + 1.03 + i * .24, 1.74, front + .115, .028, .99, .035, 0, .4);
-          block('#a18761', x + 1.03 + i * .24, 1.74, front + .12, .028, .99, .035, 0, -.4);
-        }
-        for (let i = 0; i < 4; i++) piece(rock, i % 2 ? '#bd694d' : '#e6ba6e', x + 1.3 + i * .3, 1.04 - i * .07, front + .19, .12, .17, .12);
-      } else if (p.id === 'portfolio') {
-        for (const side of [-1, 1]) {
-          const wx = x + side * 1.94;
-          const shade = '#605e50';
-          piece(arch, '#f1d6ac', wx, 1.95, front + .08, .64, .64, .14);
-          block('#f1d6ac', wx, 1.46, front + .09, 1.29, .99, .18);
-          block(shade, wx, 1.48, front + .2, 1.01, .88, .06);
-          piece(arch, shade, wx, 1.86, front + .18, .51, .57, .07);
-          block('#b58c59', wx, 1.68, front + .23, .045, 1.46, .04);
-        }
-        awning(x, 2.63, front, 2.25, .8, ['#b46e53', '#e5bd88']);
-        windowAt(x, 3.19, front, .62, .43, '#8d594e');
-        lantern(x + 1.25, 2.13, front + .21);
-      } else if (p.id === 'chi-sono') {
-        windowAt(x - 1.35, 1.61, front, .57, .78, '#55766a');
-        windowAt(x + 1.35, 1.61, front, .57, .78, '#55766a');
-        windowAt(x - .8, 3.72, front, .59, .99, '#55766a');
-        windowAt(x + .8, 3.72, front, .59, .99, '#55766a');
-        block('#d8b894', x, 3.05, front + .39, 3.44, .21, .94);
-        block('#46655e', x, 3.76, front + .84, 3.44, .075, .075);
-        for (let i = 0; i < 11; i++) block('#46655e', x - 1.62 + i * .324, 3.44, front + .84, .053, .64, .055);
-        block('#604438', x - 1.31, h - .52, z - .65, .46, .98, .51);
-        block('#a77c58', x - 1.31, h + .01, z - .65, .57, .16, .64);
-        lantern(x + .72, 1.96, front + .18);
-      } else {
-        for (const side of [-1, 1]) {
-          windowAt(x + side * 1.55, 1.75, front, .7, 1.03, '#63777b');
-          windowAt(x + side * 1.08, 3.31, front, .64, .62, '#718386');
-          block('#d0b287', x + side * .595, 1.06, front + .18, .16, 1.94, .32);
-        }
-        piece(arch, '#d0b287', x, 1.96, front + .13, .68, .54, .34);
-        piece(arch, door, x, 1.94, front + .33, .48, .36, .03);
-        lantern(x + .89, 2.53, front + .19);
-      }
+    piece(round, '#a09a84', x, .29, z, 2.17, .58, 2.17);
+    piece(round, '#cfc3a2', x, .56, z, 1.99, .28, 1.99);
+    for (let j = 0; j < 6; j++) {
+      const radius = 1.61 - j * .062;
+      piece(round, j === 1 || j === 4 ? '#b26150' : color, x, .58 + j * .94 + .47, z, radius, .94, radius);
     }
+    piece(round, '#f0d8af', x, 6.37, z, 1.5, .35, 1.5);
+    piece(round, '#3e6560', x, 6.99, z, 1.04, .9, 1.04);
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4;
+      block('#ecd8b0', x + Math.cos(a) * 1.04, 7, z + Math.sin(a) * 1.04, .07, .85, .07);
+      block('#456865', x + Math.cos(a) * 1.46, 6.63, z + Math.sin(a) * 1.46, .066, .42, .066);
+      block('#456865', x + Math.cos(a + .39) * 1.36, 6.81, z + Math.sin(a + .39) * 1.36, 1.11, .055, .055, -a - 1.96);
+    }
+    piece(cone, roof, x, 7.81, z, 1.35, .85, 1.35);
+    piece(rock, '#e8c483', x, 8.28, z, .13, .17, .13);
+    block('#456865', x, .89, z + 1.63, .82, 1.73, .14);
+    piece(arch, '#456865', x, 1.71, z + 1.63, .41, .38, .16);
+    lantern(x + .68, 1.75, z + 1.51);
+    windowAt(x, 3.02, z + 1.45, .31, .55, '#a15b4a');
+    windowAt(x, 4.85, z + 1.34, .31, .55, '#a15b4a');
   }
+  lighthouse(places.find(({ id }) => id === 'contatti'));
 
   function beam(color, a, b, width) {
     const direction = new Vector3(...b).sub(new Vector3(...a));
@@ -313,9 +232,9 @@ function sculpt(scene) {
   }
   const stoneSites = [[], []];
   const shapes = { block, slab, path, crate, lantern, awning, beam,
-    sail(color, a, b, c) {
+    triangle(color, a, b, c, twoSided = false) {
       const geo = new BufferGeometry();
-      geo.setAttribute('position', new Float32BufferAttribute([...a, ...b, ...c], 3));
+      geo.setAttribute('position', new Float32BufferAttribute(twoSided ? [...a, ...b, ...c, ...c, ...b, ...a] : [...a, ...b, ...c], 3));
       geo.computeVertexNormals();
       batch(geo, staticIdentity, color, c[0], c[2]);
       geo.dispose();
@@ -325,10 +244,10 @@ function sculpt(scene) {
     gem: (...args) => piece(rock, ...args),
     cone: (...args) => piece(cone, ...args),
     roof: (...args) => piece(ridge, ...args),
-    arch: (...args) => piece(arch, ...args),
     ring: (...args) => piece(ring, ...args),
   };
   sculptZones(shapes);
+  sculptWestern(shapes);
   sculptTrabocchi(shapes);
   sculptHinterland(shapes);
   sculptNuraghi(shapes);
@@ -397,7 +316,7 @@ export function createWorld(canvas, container, onFrame, reducedMotion) {
   const patrons = new Map();
   const zooms = new Map();
   const exteriorArm = cameraArm([
-    ...destinations, ...villageObstacles, { ...chapel, height: 5.3 }, { ...fort, height: 5.1 }, marketActs.tent,
+    ...destinations, ...villageObstacles, chapel, { ...fort, height: 5.1 }, marketActs.tent,
     hinterland.windmill, hinterland.ship, { ...hinterland.ruins, bottom: terrainHeight(hinterland.ruins.x, hinterland.ruins.z) },
     ...nuraghi.flatMap(site => [
       ...[-1, 1].map(side => ({ x: site.x + side * (site.radius + 1) / 2, z: site.z, width: site.radius - 1,

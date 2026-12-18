@@ -30,3 +30,14 @@ Run the same 24-interval benchmark five times per build, alternating a clean pre
 The original wreck build was one refresh step slower at p50 in three pairs and tied in two; the run-median p95 was unchanged at refresh-step precision. The two control series themselves differ by one step at p50. With the revision, the p50 ties the paired control at refresh-step precision and the p95 improves by one step; the earlier single 66.6 ms p50 is not consistently reproduced.
 
 DevTools CPU profiles of the original baseline and wreck build sampled 2,349 and 1,568 idle events respectively; neither attributed the delay to shark/wake JavaScript. Wrecks, including their torn sails, share the opaque static material. The opening view submits no shark meshes (the closest route is off-camera); the result therefore does not benchmark shark shader cost when they are visible. An arithmetic-only sea shader trial did not improve the median; the final version samples the shoreline on a coast-dense grid once and interpolates that distance, evaluating foam detail only near the shore. This is a whole-scene result, not proof that the sea caused the original regression.
+
+## Western village
+
+The first western exterior build reached 83.3 / 166.6 ms against 66.7 / 133.3 ms in another five-pair series. The final build uses roof ribs made from two sloping strips, back-face culling for the opaque static batches, and explicit reverse faces only where necessary (torn sails). Sign lettering and buildings share the existing static batches.
+
+| Final paired series | Draws | Median triangles | Frame p50 | Frame p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Control (`3276918`) | 52 | 168,170 | 66.7 ms | 133.4 ms |
+| Western village, revised wrecks and sharks | 52 | 178,587 | 66.6 ms | 116.7 ms |
+
+The final p50 ties the paired control in refresh steps; the p95 is one step faster. These runs exercise the opening playing view, not navigation around the village or a hardware GPU.

@@ -1,9 +1,9 @@
 export const places = [
-  { id: 'servizi', name: 'Servizi', room: 'L’officina', x: -10, z: 4, width: 5.8, depth: 4, height: 3.65, color: '#b6c7b2', roof: '#a55b42' },
-  { id: 'portfolio', name: 'Portfolio', room: 'La galleria', x: 8, z: 3, width: 6.4, depth: 4.2, height: 4.6, color: '#e2ac76', roof: '#b66848' },
-  { id: 'chi-sono', name: 'Chi sono', room: 'La casa di Piero', x: -10, z: -8, width: 4.4, depth: 4.5, height: 6, color: '#d8957d', roof: '#884d3d' },
+  { id: 'servizi', name: 'Servizi', room: 'L’officina', x: -10, z: 4, width: 5.8, depth: 4, height: 3.55 },
+  { id: 'portfolio', name: 'Portfolio', room: 'La galleria', x: 8, z: 3, width: 6.4, depth: 4.2, height: 3.55 },
+  { id: 'chi-sono', name: 'Chi sono', room: 'La casa di Piero', x: -10, z: -8, width: 4.4, depth: 4.5, height: 3.1 },
   { id: 'contatti', name: 'Contatti', room: 'Il faro', x: 14, z: -9, width: 3.8, depth: 3.8, height: 8.2, color: '#eadfc3', roof: '#a44e3e' },
-  { id: 'risorse', name: 'Risorse', room: 'La biblioteca', x: 0, z: -11, width: 5.2, depth: 4, height: 4.9, color: '#b2bcc9', roof: '#657b77' },
+  { id: 'risorse', name: 'Risorse', room: 'La biblioteca', x: 0, z: -11, width: 5.2, depth: 4, height: 3.55 },
 ];
 
 export const spawn = { x: 0, z: 15 };
@@ -24,13 +24,25 @@ export const stalls = [
   { x: -11.6, z: 12.9, color: '#82576a', stock: 'carte', cry: 'Tappeti e carte nautiche! Chi cerca un tesoro?' },
   { x: 11.6, z: 12.9, color: '#647d70', stock: 'cambusa', cry: 'Pesce sotto sale, sciabole da parata e un pappagallo chiacchierone!' },
 ];
-export const tavern = { id: 'taverna', name: 'Taverna', room: 'La taverna', symbol: 'Ta', x: -13.55, z: 17.6, width: 5.05, depth: 3.72, height: 3.8 };
-export const osteria = { id: 'osteria', name: 'Osteria', room: 'L’osteria', symbol: 'O', x: -24.4, z: 10.4, width: 5.65, depth: 3.9, height: 3.65 };
+export const tavern = { id: 'taverna', name: 'Taverna', room: 'La taverna', symbol: 'Ta', x: -13.55, z: 17.6, width: 5.05, depth: 3.72, height: 3.55 };
+export const osteria = { id: 'osteria', name: 'Osteria', room: 'L’osteria', symbol: 'O', x: -24.4, z: 10.4, width: 5.65, depth: 3.9, height: 3.1 };
 export const destinations = [...places, tavern, osteria];
 export const signpost = { x: -20, z: 4, width: .32, depth: .32, height: 4.48 };
 export const fountain = { x: -23.25, z: 5.65, width: 2.8, depth: 2.8, height: 1.3 };
 export const tavernTable = { x: -16.8, z: 21.08, width: 1.65, depth: .86, height: .94 };
 export const osteriaTables = [-1.83, 1.83].map(dx => ({ x: osteria.x + dx, z: osteria.z + 3.26, width: 1.25, depth: 1.26, height: .92 }));
+export const villageHouses = [
+  { x: -31.5, z: .15, width: 3.8, depth: 2.95, height: 2.75 },
+  { x: -27.55, z: .15, width: 3.8, depth: 2.95, height: 2.75 },
+  { x: -15.0, z: -.75, width: 3.18, depth: 2.7, height: 2.75 },
+  { x: -11.67, z: -.75, width: 3.18, depth: 2.7, height: 2.75 },
+];
+export const hitchingRail = { x: -16.6, z: 8.5, width: 2.18, depth: .16, height: .94 };
+export const waterTrough = { x: -15.95, z: 4.52, width: 1.38, depth: .64, height: .47 };
+export function porchPosts(lot) {
+  const { x, z, width, depth } = lot;
+  return [-1, 1].map(side => ({ x: x + side * (width / 2 - .19), z: z + depth / 2 + .88, width: .145, depth: .145, height: 2.12 }));
+}
 export const fort = { x: 15, z: 23, width: 3.65, depth: 3.65 };
 export const marketActs = {
   tent: { x: 17.8, z: 17.1, width: 3.7, depth: 3.1, height: 3.75 },
@@ -116,9 +128,10 @@ export const directionsFromPiazza = [
   ...zones.filter(({ symbol }) => ['P', 'S', '△', 'T', 'Nu'].includes(symbol)).map(zone => ({ label: zone.name, target: zone })),
   ...[osteria, tavern].map(place => ({ label: place.name, target: doorstep(place) })),
 ].map(({ label, target }) => ({ label, target, angle: Math.atan2(target.x - signpost.x, target.z - signpost.z) }));
-export const villageObstacles = [signpost, fountain, tavernTable, ...osteriaTables];
+export const villageObstacles = [signpost, fountain, tavernTable, ...osteriaTables, ...villageHouses, waterTrough, hitchingRail,
+  ...destinations.filter(lot => lot.id !== 'contatti').flatMap(porchPosts)];
 export const hillTrail = [[-20, 2], [-25, -3], [-28, -8], [-26.5, -12.5], [-23, -15]];
-export const chapel = { x: -20, z: -.85, width: 6.7, depth: 4.2 };
+export const chapel = { x: -20, z: -.85, width: 6.7, depth: 4.2, height: 4.6 };
 const landObstacles = [
   ...destinations,
   ...villageObstacles,
