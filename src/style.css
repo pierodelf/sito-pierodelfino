@@ -120,11 +120,12 @@ button:disabled { cursor: wait; opacity: .65; }
 .look-buttons button, .zoom-buttons button { font-size: 1.2rem; }
 .zoom-buttons button { min-width: max(44px, 2.75rem); min-height: max(44px, 2.75rem); }
 .near-button { position: absolute; bottom: 1rem; left: 50%; transform: translateX(-50%); width: max-content; max-width: 48%; padding: .5rem .8rem; }
-.scene-action { position: absolute; top: 4rem; right: 1rem; padding: .375rem .6rem; font-size: .75rem; }
-#ambient::before { content: ''; display: inline-block; margin-right: .42em; width: .65em; height: .65em; border-radius: 50%; border: 1px solid #f4dba7; }
-#ambient[aria-pressed="true"]::before { background: #f4dba7; }
+.scene-actions { position: absolute; top: 4rem; right: 1rem; display: flex; gap: .4rem; }
+.scene-action { padding: .375rem .6rem; font-size: .75rem; }
+.scene-action[aria-pressed]::before { content: ''; display: inline-block; margin-right: .42em; width: .65em; height: .65em; border-radius: 50%; border: 1px solid #f4dba7; }
+.scene-action[aria-pressed="true"]::before { background: #f4dba7; }
 .near-button:hover, .look-buttons button:hover, .zoom-buttons button:hover, .scene-action:hover { background: #3e5446; }
-.game-controls, #ambient { z-index: 1; }
+.game-controls, .scene-actions { z-index: 1; }
 .door-fade { position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: 0; background: #182621; }
 .joystick {
   display: none; position: absolute; left: 1rem; bottom: 1rem; place-items: center; width: 5.25rem; height: 5.25rem;
@@ -187,6 +188,6 @@ dialog::backdrop { background: #132524c9; }
   .world-tag, .compass { top: .65rem; }
   .world-tag, .look-buttons, .zoom-buttons { left: .65rem; }
   .compass, .minimap { right: .65rem; }
-  .scene-action { right: .65rem; top: 3.6rem; }
+  .scene-actions { right: .65rem; top: 3.6rem; }
   .minimap { bottom: .65rem; }
 }

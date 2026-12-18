@@ -1,4 +1,5 @@
 import { coastPoint, destinations, pier, scenicMarkers, shoreRadii, trabocchi, traboccoPoint, zones } from './island.js';
+import { bindSceneLabels } from './labels.js';
 
 const get = id => document.getElementById(id);
 const experience = get('experience');
@@ -74,6 +75,8 @@ let joystickZ = 0;
 const lookPointers = new Map();
 const zoomStep = .11;
 let gestureScale = 1;
+
+bindSceneLabels(scene, get('labels-toggle'), markers);
 
 function showClassicView() {
   showIsland = false;
