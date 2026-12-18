@@ -9,7 +9,7 @@ const hull = new IcosahedronGeometry(1);
 const block = new BoxGeometry();
 
 function sea(scene) {
-  const geometry = new PlaneGeometry(480, 480, 80, 80).rotateX(-Math.PI / 2);
+  const geometry = new PlaneGeometry(480, 480, 64, 64).rotateX(-Math.PI / 2);
   const material = new ShaderMaterial({
     uniforms: {
       t: { value: 0 },

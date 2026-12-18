@@ -1,4 +1,4 @@
-import { coastPoint, destinations, pier, shoreRadii, trabocchi, traboccoPoint, zones } from './island.js';
+import { coastPoint, destinations, pier, scenicMarkers, shoreRadii, trabocchi, traboccoPoint, zones } from './island.js';
 
 const get = id => document.getElementById(id);
 const experience = get('experience');
@@ -33,7 +33,7 @@ const mapScale = 44 / Math.max(shoreRadii[0] * 1.15, shoreRadii[1] * 1.15, pier.
   ...trabocchi.map(site => Math.abs(traboccoPoint(site, 0, site.length + 4.25).x)));
 const mapX = x => 50 + x * mapScale;
 const mapY = z => 50 + z * mapScale;
-const labels = [...destinations, ...zones].map(p => {
+const labels = [...destinations, ...zones, ...scenicMarkers].map(p => {
   const marker = document.createElement('div');
   marker.className = 'marker';
   const index = document.createElement('span');

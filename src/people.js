@@ -2,7 +2,7 @@ import {
   BoxGeometry, Color, CylinderGeometry, Frustum, Group, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh,
   LatheGeometry, Matrix4, MeshLambertMaterial, Object3D, Quaternion, Sphere, SphereGeometry, Vector2, Vector3,
 } from 'three';
-import { groundHeight, marketActs, nuraghi, stalls, tavernTable, trabocchi, traboccoPoint } from './island.js';
+import { groundHeight, marketActs, nuraghi, stalls, tavernTable, trabocchi, traboccoPoint, wreckLookout } from './island.js';
 import { hinge, stepFoot, stride } from './locomotion.js';
 
 const tau = Math.PI * 2;
@@ -363,6 +363,8 @@ const cast = [
     hint: 'Una storia di mare sì, un giro non ricordo!' },
   { action: 'chat', x: nuraghi[0].x + 1.82, z: nuraghi[0].z + 6.55, yaw: .19, shirt: '#897a56', pants: '#6a6654', hat: 'bag',
     hint: 'I nuraghi sono torri dell’età del Bronzo. Le pietre erano posate a secco, senza malta.' },
+  { action: 'chat', ...wreckLookout, yaw: .28, shirt: '#81776c', pants: '#565a51', hat: 'cap',
+    hint: 'Vedi gli alberi storti oltre la cala? Gli squali girano al largo del galeone.' },
 ];
 
 export function makeVillagers(scene, indoorCast) {

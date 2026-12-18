@@ -8,14 +8,16 @@ import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import { cameraArm, cameraBox, clampZoom, defaultZoom, zoomRange } from './camera.js';
 import { makeHarbor } from './harbor.js';
 import { makeInterior } from './interior.js';
-import { chapel, coastPoint, destinations, doorstep, fort, groundHeight, hinterland, marketActs, nearby, nuraghi, nuragicLobes, places, spawn, stalls, terrainHeight, villageObstacles, walkable, zones } from './island.js';
+import { chapel, coastPoint, destinations, doorstep, fort, groundHeight, hinterland, marketActs, nearby, nuraghi, nuragicLobes, places, scenicMarkers, spawn, stalls, terrainHeight, villageObstacles, walkable, zones } from './island.js';
 import { makeWindmill, sculptHinterland } from './hinterland.js';
 import { makePlayer, makeVillagers } from './people.js';
 import { sculptNuraghi } from './nuraghi.js';
 import { interiorSpawn, roomNearby, rooms, roomWalkable } from './rooms.js';
 import { makeSigns } from './signs.js';
+import { makeSharks } from './sharks.js';
 import { makeTrabocchi, sculptTrabocchi } from './trabocchi.js';
 import { sculptZones } from './zones.js';
+import { sculptWrecks } from './wrecks.js';
 
 const box = new BoxGeometry();
 const round = new CylinderGeometry(1, 1, 1, 12);
@@ -78,6 +80,7 @@ function sculpt(scene) {
   const batches = new Map();
   const staticMaterial = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, flatShading: true });
   const staticColor = new Color();
+  const staticIdentity = new Object3D().matrix;
   function batch(shape, matrix, color, x, z) {
     const key = Math.floor(x / 16) + ':' + Math.floor(z / 16);
     const geometry = (shape.index ? shape.toNonIndexed() : shape.clone()).applyMatrix4(matrix);
@@ -310,6 +313,13 @@ function sculpt(scene) {
   }
   const stoneSites = [[], []];
   const shapes = { block, slab, path, crate, lantern, awning, beam,
+    sail(color, a, b, c) {
+      const geo = new BufferGeometry();
+      geo.setAttribute('position', new Float32BufferAttribute([...a, ...b, ...c], 3));
+      geo.computeVertexNormals();
+      batch(geo, staticIdentity, color, c[0], c[2]);
+      geo.dispose();
+    },
     masonry: (...stone) => stoneSites[Number(stone[1] > 0)].push(stone),
     column: (...args) => piece(round, ...args),
     gem: (...args) => piece(rock, ...args),
@@ -322,8 +332,9 @@ function sculpt(scene) {
   sculptTrabocchi(shapes);
   sculptHinterland(shapes);
   sculptNuraghi(shapes);
-  const stoneMaterial = new MeshLambertMaterial({ color: '#ffffff', flatShading: true });
   const stoneTransform = new Object3D();
+  sculptWrecks(shapes);
+  const stoneMaterial = new MeshLambertMaterial({ color: '#ffffff', flatShading: true });
   const stoneColor = new Color();
   const stoneMeshes = stoneSites.map(site => {
     const mesh = new InstancedMesh(masonry, stoneMaterial, site.length);
@@ -378,9 +389,10 @@ export function createWorld(canvas, container, onFrame, reducedMotion) {
   const harbor = makeHarbor(scene);
   const fishing = makeTrabocchi(scene);
   const windmill = makeWindmill(scene);
+  const sharks = makeSharks(scene);
   const villagers = makeVillagers(scene);
   let rowboat = harbor(0);
-  const outdoorTargets = [...destinations, ...zones];
+  const outdoorTargets = [...destinations, ...zones, ...scenicMarkers];
   const interiors = new Map();
   const patrons = new Map();
   const zooms = new Map();
@@ -472,6 +484,7 @@ export function createWorld(canvas, container, onFrame, reducedMotion) {
       detailStones(camera);
       fishing(ambientTime);
       windmill(ambientTime);
+      sharks(ambientTime, camera);
       villagers.paint(ambientTime, camera, rowboat, playing, player.position, animated());
     } else {
       patrons.get(room.id)?.paint(ambientTime, camera, null, true, player.position, animated());

@@ -68,6 +68,14 @@ export const nuragicHuts = [
 ];
 export const sacredWell = { x: -4.55, z: -27, width: 2.57, depth: 3.7 };
 export const giantsTomb = { x: 35.5, z: -11.1, width: 3.46, depth: 3.15 };
+export const wrecks = [
+  { id: 'galleon', name: 'Galeone semiaffondato', ...coastPoint(-1.82, 1.07), yaw: .42, height: 3.4 },
+  { id: 'reef', name: 'Relitto della scogliera', ...coastPoint(-.65, 1.04), yaw: -.66, height: 2.4 },
+  { id: 'beach', name: 'Barca arenata', ...coastPoint(.82, .89), yaw: .94, width: 3.8, depth: 3.4, height: 1.4 },
+  { id: 'shoal', name: 'Relitto della secca', ...coastPoint(2.25, 1.06), yaw: .22, height: 1.1 },
+];
+export const wreckLookout = coastPoint(-1.82, .84);
+export const scenicMarkers = wrecks.map(site => ({ ...site, symbol: 'R' }));
 export const trabocchi = [
   { angle: .36, length: 18, width: 1.79, phase: 0, name: 'Trabocco delle Vele', trim: '#9c6348' },
   { angle: -2.91, length: 17, width: 1.72, phase: 2.6, name: 'Trabocco degli Ulivi', trim: '#69776b' },
@@ -121,6 +129,7 @@ const landObstacles = [
   hinterland.windmill,
   hinterland.ruins,
   hinterland.ship,
+  wrecks[2],
   ...nuragicHuts, sacredWell, giantsTomb,
 ];
 
@@ -145,6 +154,11 @@ function shoreFraction(x, z) {
 
 export function pierContains(x, z, margin = 0) {
   return Math.abs(x) < pier.width / 2 - margin && z >= pier.start && z <= pier.end - margin;
+}
+
+export function sharkWater(x, z) {
+  return shoreFraction(x, z) > 1.10 && !(Math.abs(x) < 24 && z > 0) &&
+    !trabocchi.some(site => traboccoSurface(site, x, z) !== undefined);
 }
 
 export function terrainHeight(x, z) {
