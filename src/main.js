@@ -1,4 +1,4 @@
-import { coastPoint, pier, places, shoreRadii, zones } from './island.js';
+import { coastPoint, pier, places, shoreRadii, trabocchi, traboccoPoint, zones } from './island.js';
 
 const get = id => document.getElementById(id);
 const experience = get('experience');
@@ -29,7 +29,8 @@ const directions = new Map([
   ['KeyW', [0, -1]], ['ArrowUp', [0, -1]], ['KeyS', [0, 1]], ['ArrowDown', [0, 1]],
   ['KeyA', [-1, 0]], ['ArrowLeft', [-1, 0]], ['KeyD', [1, 0]], ['ArrowRight', [1, 0]],
 ]);
-const mapScale = 44 / Math.max(shoreRadii[0] * 1.15, shoreRadii[1] * 1.15, pier.end);
+const mapScale = 44 / Math.max(shoreRadii[0] * 1.15, shoreRadii[1] * 1.15, pier.end,
+  ...trabocchi.map(site => Math.abs(traboccoPoint(site, 0, site.length + 4.25).x)));
 const mapX = x => 50 + x * mapScale;
 const mapY = z => 50 + z * mapScale;
 const labels = [...places, ...zones].map(p => {
@@ -54,6 +55,10 @@ get('map-island').setAttribute('d', Array.from({ length: 40 }, (_, i) => {
 }).join('') + 'Z');
 get('map-pier').setAttribute('d', `M50,${mapY(pier.start)} L50,${mapY(pier.end)}`);
 get('map-pier').setAttribute('stroke-width', pier.width * mapScale);
+get('map-trabocchi').setAttribute('d', trabocchi.map(site => {
+  const end = traboccoPoint(site, 0, site.length + 4.25);
+  return `M${mapX(site.start.x)},${mapY(site.start.z)} L${mapX(end.x)},${mapY(end.z)}`;
+}).join(' '));
 
 let world;
 let loading;

@@ -19,6 +19,8 @@ Le cinque tappe sono accessibili direttamente dalla guida di bordo e dalla versi
 
 Il borgo è un porto mediterraneo immaginario all’epoca dei pirati. A sud trovi il mercato delle spezie, la taverna, il fortino e tre velieri all’ormeggio. Al mercato si contratta, passano facchini e le guardie inseguono un borseggiatore. Avvicinati per leggere le grida dei mercanti e i consigli su alcune tappe. «Animazioni ambientali» ferma anche i movimenti degli abitanti. Restano esplorabili la spiaggia, la piazza e il belvedere.
 
+Il mercato si allarga con nuove merci, una chiromante, un suonatore, un giocoliere e un’asta. Dalla spiaggia a est o dall’uliveto a ovest, segui la costa fino alle passerelle dei due trabocchi, ispirati a quelli abruzzesi. Verso nord trovi la cala del relitto e la torre in rovina; a nord-est, il vigneto terrazzato e il mulino.
+
 | Tappa | Contenuto |
 | --- | --- |
 | Officina del maestro d’ascia | Servizi per il web |

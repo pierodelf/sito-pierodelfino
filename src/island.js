@@ -7,7 +7,8 @@ export const places = [
 ];
 
 export const spawn = { x: 0, z: 15 };
-export const shoreRadii = [36, 33];
+export const shoreRadii = [47, 43];
+export const southInset = 11;
 export const pier = { width: 9.5, start: 27.4, end: 40.2, height: .18 };
 export const stalls = [
   { x: -6.2, z: 26.1, color: '#57766b', stock: 'pesce', cry: 'Pesce fresco! È arrivato all’alba!' },
@@ -18,15 +19,61 @@ export const stalls = [
   { x: 10.4, z: 22.8, color: '#577781', stock: 'stoffe', cry: 'Stoffe da Genova! Due braccia al prezzo di una!' },
   { x: -8.9, z: 18.1, color: '#9f6345', stock: 'spezie', cry: 'Annusate lo zafferano! Il resto è polvere!' },
   { x: 8.9, z: 18.1, color: '#7c8050', stock: 'frutta', cry: 'Limoni per la traversata! Non partite senza!' },
+  { x: -5.1, z: 16.85, color: '#896c4d', stock: 'pane', cry: 'Pane caldo, pecorino e salumi! Avanti!' },
+  { x: 5.1, z: 16.85, color: '#98634d', stock: 'ceramica', cry: 'Anfore di vino e ciotole dipinte a mano!' },
+  { x: -11.6, z: 12.9, color: '#82576a', stock: 'carte', cry: 'Tappeti e carte nautiche! Chi cerca un tesoro?' },
+  { x: 11.6, z: 12.9, color: '#647d70', stock: 'cambusa', cry: 'Pesce sotto sale, sciabole da parata e un pappagallo chiacchierone!' },
 ];
 export const tavern = { x: -13.55, z: 17.6, width: 5.05, depth: 3.72 };
 export const fort = { x: 15, z: 23, width: 3.65, depth: 3.65 };
+export const marketActs = {
+  tent: { x: 17.8, z: 17.1, width: 3.7, depth: 3.1, height: 3.75 },
+  music: { x: -9, z: 15.25 },
+  juggling: { x: 10.5, z: 15.55 },
+  auction: { x: -16.2, z: 23.4 },
+};
+export const hinterland = {
+  olives: { x: -32, z: -3 },
+  vineyard: { x: 20, z: -22 },
+  windmill: { x: 27, z: -19, width: 3.4, depth: 3.4, height: 6.8 },
+  ruins: { x: -26, z: -19, width: 3.4, depth: 3.4, height: 3.2 },
+  cove: { x: 3, z: -34 },
+  yard: { x: 31, z: 9 },
+  ship: { x: 31, z: 9, width: 8.7, depth: 2.4, height: 2.8 },
+};
+export const trabocchi = [
+  { angle: .36, length: 18, width: 1.79, phase: 0, name: 'Trabocco delle Vele', trim: '#9c6348' },
+  { angle: -2.91, length: 17, width: 1.72, phase: 2.6, name: 'Trabocco degli Ulivi', trim: '#69776b' },
+].map(site => ({ ...site, start: coastPoint(site.angle, .885), yaw: Math.atan2(shoreRadii[0] * Math.cos(site.angle), shoreRadii[1] * Math.sin(site.angle)) }));
+
+export function traboccoPoint(site, side, forward) {
+  const sin = Math.sin(site.yaw), cos = Math.cos(site.yaw);
+  return { x: site.start.x + cos * side + sin * forward, z: site.start.z - sin * side + cos * forward };
+}
+
+function traboccoSurface(site, x, z, margin = 0) {
+  const dx = x - site.start.x, dz = z - site.start.z;
+  const sin = Math.sin(site.yaw), cos = Math.cos(site.yaw);
+  const side = dx * cos - dz * sin, forward = dx * sin + dz * cos;
+  const platform = Math.abs(side) < 3.15 - margin && forward >= site.length - .7 && forward <= site.length + 4.25 - margin;
+  if (platform || (Math.abs(side) < site.width / 2 - margin && forward >= 0 && forward <= site.length)) {
+    if (margin && ((Math.abs(side) < 1.57 + margin && forward > site.length + 3.15 - margin && forward < site.length + 3.35 + margin)
+      || (Math.abs(Math.abs(side) - 1.49) < .06 + margin && forward > site.length + 2.26 - margin && forward < site.length + 3.27 + margin)
+      || (side > -.48 - margin && side < 1.45 + margin && Math.abs(forward - site.length - .82) < .16 + margin))) return;
+    return .12 + .57 * Math.min(1, forward / 4);
+  }
+}
 export const zones = [
   { name: 'Porto e mercato', symbol: 'P', x: 0, z: 31, height: 3.6 },
   { name: 'Mercato delle spezie', symbol: 'M', x: 0, z: 23, height: 2.6 },
   { name: 'Spiaggia', symbol: 'S', x: 25, z: 13, height: 3.3 },
   { name: 'Piazza', symbol: '✦', x: -20, z: 4, height: 3.7 },
   { name: 'Belvedere', symbol: '△', x: -23, z: -15, height: 2.1 },
+  { name: 'Uliveto', symbol: 'U', ...hinterland.olives, height: 2.3 },
+  { name: 'Vigneto e mulino', symbol: 'V', ...hinterland.vineyard, height: 2.3 },
+  { name: 'Cala del relitto', symbol: 'C', ...hinterland.cove, height: 2.3 },
+  { name: 'Cantiere navale', symbol: 'N', x: hinterland.yard.x, z: hinterland.yard.z + 3, height: 2.4 },
+  ...trabocchi.map(site => ({ name: site.name, symbol: 'T', ...traboccoPoint(site, -2.12, site.length + 1.5), height: 2.7 })),
 ];
 export const hillTrail = [[-20, 2], [-25, -3], [-28, -8], [-26.5, -12.5], [-23, -15]];
 export const chapel = { x: -20, z: -.85, width: 6.7, depth: 4.2 };
@@ -36,6 +83,10 @@ const landObstacles = [
   ...stalls.map(({ x, z }) => ({ x, z, width: 3.14, depth: 1.26 })),
   tavern,
   fort,
+  marketActs.tent,
+  hinterland.windmill,
+  hinterland.ruins,
+  hinterland.ship,
 ];
 
 export function shore(angle) {
@@ -44,7 +95,17 @@ export function shore(angle) {
 
 export function coastPoint(angle, fraction = 1) {
   const edge = shore(angle) * fraction;
-  return { x: shoreRadii[0] * edge * Math.cos(angle), z: shoreRadii[1] * edge * Math.sin(angle) };
+  const sin = Math.sin(angle);
+  return { x: shoreRadii[0] * edge * Math.cos(angle), z: (shoreRadii[1] - southInset * Math.max(0, sin) ** 2) * edge * sin };
+}
+
+function shoreFraction(x, z) {
+  const dx = x / shoreRadii[0];
+  let dz = z / shoreRadii[1];
+  for (let i = 0; i < 7 && z > 0; i++) {
+    dz = z / (shoreRadii[1] - southInset * Math.sin(Math.atan2(dz, dx)) ** 2);
+  }
+  return Math.hypot(dx, dz) / shore(Math.atan2(dz, dx));
 }
 
 export function pierContains(x, z, margin = 0) {
@@ -57,14 +118,17 @@ export function terrainHeight(x, z) {
 }
 
 export function groundHeight(x, z) {
+  for (const site of trabocchi) {
+    const surface = traboccoSurface(site, x, z);
+    if (surface !== undefined) return surface;
+  }
   return pierContains(x, z) ? pier.height : terrainHeight(x, z);
 }
 
 export function walkable(x, z) {
   if (pierContains(x, z, .34)) return true;
-  const dx = x / shoreRadii[0];
-  const dz = z / shoreRadii[1];
-  return Math.hypot(dx, dz) < shore(Math.atan2(dz, dx)) * .93 &&
+  if (trabocchi.some(site => traboccoSurface(site, x, z, .31) !== undefined)) return true;
+  return shoreFraction(x, z) < .93 &&
     !landObstacles.some(p => Math.abs(x - p.x) < p.width / 2 + .39 && Math.abs(z - p.z) < p.depth / 2 + .39);
 }
 

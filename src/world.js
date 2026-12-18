@@ -7,9 +7,11 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { cameraArm, cameraBox, clampZoom, defaultZoom, zoomRange } from './camera.js';
 import { makeHarbor } from './harbor.js';
 import { makeInterior } from './interior.js';
-import { chapel, coastPoint, doorstep, fort, groundHeight, nearby, places, spawn, stalls, tavern, terrainHeight, walkable, zones } from './island.js';
+import { chapel, coastPoint, doorstep, fort, groundHeight, hinterland, marketActs, nearby, places, spawn, stalls, tavern, terrainHeight, walkable, zones } from './island.js';
+import { makeWindmill, sculptHinterland } from './hinterland.js';
 import { makePlayer, makeVillagers } from './people.js';
 import { interiorSpawn, roomNearby, rooms, roomWalkable } from './rooms.js';
+import { makeTrabocchi, sculptTrabocchi } from './trabocchi.js';
 import { sculptZones } from './zones.js';
 
 const box = new BoxGeometry();
@@ -281,14 +283,30 @@ function sculpt(scene) {
     }
   }
 
-  sculptZones({ block, slab, path, crate, lantern, awning,
+  function beam(color, a, b, width) {
+    const direction = new Vector3(...b).sub(new Vector3(...a));
+    const mesh = new Mesh();
+    mesh.position.set(...a).addScaledVector(direction, .5);
+    mesh.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), direction.clone().normalize());
+    mesh.scale.set(width, direction.length(), width);
+    mesh.updateMatrix();
+    const geometry = box.clone().applyMatrix4(mesh.matrix);
+    geometry.deleteAttribute('uv');
+    if (!batches.has(color)) batches.set(color, []);
+    batches.get(color).push(geometry.toNonIndexed());
+    geometry.dispose();
+  }
+  const shapes = { block, slab, path, crate, lantern, awning, beam,
     column: (...args) => piece(round, ...args),
     gem: (...args) => piece(rock, ...args),
     cone: (...args) => piece(cone, ...args),
     roof: (...args) => piece(ridge, ...args),
     arch: (...args) => piece(arch, ...args),
     ring: (...args) => piece(ring, ...args),
-  });
+  };
+  sculptZones(shapes);
+  sculptTrabocchi(shapes);
+  sculptHinterland(shapes);
 
   for (const [color, geometries] of batches) {
     const merged = mergeGeometries(geometries);
@@ -302,7 +320,7 @@ export function createWorld(canvas, container, onFrame, reducedMotion) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   const scene = new Scene();
   scene.background = new Color('#b9d9cf');
-  scene.fog = new Fog('#b9d9cf', 58, 180);
+  scene.fog = new Fog('#b9d9cf', 78, 210);
   const sun = new DirectionalLight('#fff0c8', 2.3);
   sun.position.set(-22, 42, 27);
   scene.add(new AmbientLight('#e5ebd7', 1.15), sun);
@@ -316,13 +334,16 @@ export function createWorld(canvas, container, onFrame, reducedMotion) {
   makeLandscape(scene);
   sculpt(scene);
   const harbor = makeHarbor(scene);
+  const fishing = makeTrabocchi(scene);
+  const windmill = makeWindmill(scene);
   const villagers = makeVillagers(scene);
   let rowboat = harbor(0);
   const outdoorTargets = [...places, ...zones];
   const interiors = new Map();
   const zooms = new Map();
   const exteriorArm = cameraArm([
-    ...places, { ...chapel, height: 5.3 }, { ...fort, height: 5.1 }, { ...tavern, height: 3.8 },
+    ...places, { ...chapel, height: 5.3 }, { ...fort, height: 5.1 }, { ...tavern, height: 3.8 }, marketActs.tent,
+    hinterland.windmill, hinterland.ship, { ...hinterland.ruins, bottom: terrainHeight(hinterland.ruins.x, hinterland.ruins.z) },
     ...stalls.map(stall => ({ ...stall, width: 3.7, depth: 2.05, bottom: 2.35, height: .32 })),
     ...stalls.map(stall => ({ ...stall, width: 3.15, depth: 1.3, height: 1.28 })),
   ].map(cameraBox));
@@ -373,8 +394,8 @@ export function createWorld(canvas, container, onFrame, reducedMotion) {
       const portrait = camera.aspect < .85;
       const overview = room ? 0 : Math.max(0, (zoom - .57) / .43) ** 2;
       const distance = room ? zoomRange(zoom, 1.8, portrait ? 6.8 : 7.5, 13)
-        : zoomRange(zoom, 1.82, 9.5, Math.max(71, 38 / camera.aspect));
-      const rise = room ? zoomRange(zoom, 1.88, lift, 14) : zoomRange(zoom, 1.88, lift, Math.max(51, 30 / camera.aspect));
+        : zoomRange(zoom, 1.82, 9.5, Math.max(94, 58 / camera.aspect));
+      const rise = room ? zoomRange(zoom, 1.88, lift, 14) : zoomRange(zoom, 1.88, lift, Math.max(67, 45 / camera.aspect));
       const ahead = room ? zoomRange(zoom, 1.55, 2.15, .8) : zoomRange(zoom, 2.5, 5.6, 0);
       const shoulder = zoomRange(zoom, .49, 0, 0);
       const centerX = x * (1 - overview);
@@ -392,11 +413,15 @@ export function createWorld(canvas, container, onFrame, reducedMotion) {
       if (camera.position.distanceToSquared(aim) < .01) aim.set(x - sin, ground + 1.49, z - cos);
       camera.lookAt(aim);
     } else {
-      const zoom = Math.max(1.18, 1.53 / camera.aspect);
-      camera.position.set(27 * zoom, 54 * zoom, 70 * zoom);
-      camera.lookAt(0, 0, 3.7);
+      const zoom = Math.max(1.50, 1.9 / camera.aspect);
+      camera.position.set(17 * zoom, 54 * zoom, 76 * zoom);
+      camera.lookAt(5, 0, 3.7);
     }
-    if (!room) villagers.paint(ambientTime, camera, rowboat, playing, player.position, animated());
+    if (!room) {
+      fishing(ambientTime);
+      windmill(ambientTime);
+      villagers.paint(ambientTime, camera, rowboat, playing, player.position, animated());
+    }
     renderer.render(activeScene, camera);
     if (!updateLabels) return;
     const targets = room ? rooms[room.id].stops : outdoorTargets;
@@ -404,7 +429,7 @@ export function createWorld(canvas, container, onFrame, reducedMotion) {
     const speech = person && { ...project(person.x, person.y, person.z, .63), text: person.text };
     onFrame({ x, z, yaw, room, speech, target: room ? roomNearby(rooms[room.id], x, z) : playing ? nearby(x, z) : undefined, projections: targets.map((p, i) => {
       const portraitRoom = room && camera.aspect < .85;
-      const labelHeight = room ? (portraitRoom && p.project ? 1.18 : p.y) : p.height + .58 + terrainHeight(p.x, p.z);
+      const labelHeight = room ? (portraitRoom && p.project ? 1.18 : p.y) : p.height + .58 + groundHeight(p.x, p.z);
       return {
         ...project(p.x, labelHeight, p.z, portraitRoom ? .71 : .84),
         label: room ? p.label : p.name,

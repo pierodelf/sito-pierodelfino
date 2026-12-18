@@ -2,6 +2,8 @@ import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { coastPoint, doorstep, fort, groundHeight, hillTrail, nearby, pier, pierContains, places, shoreRadii, spawn, stalls, tavern, walkable, zones } from './island.js';
 import { interiorSpawn, roomExit, roomNearby, rooms, roomWalkable } from './rooms.js';
+import { hinterland, terrainHeight, trabocchi, traboccoPoint } from './island.js';
+import { netHeight } from './trabocchi.js';
 
 test('the player starts inland without an interaction prompt', () => {
   assert.equal(walkable(spawn.x, spawn.z), true);
@@ -41,7 +43,7 @@ test('the interior of every landmark has a reachable exit and all its furniture 
 test('the shore keeps the player out of the sea at every angle', () => {
   for (let i = 0; i < 32; i++) {
     const p = coastPoint(i * Math.PI / 16, .98);
-    if (pierContains(p.x, p.z)) continue;
+    if (pierContains(p.x, p.z) || groundHeight(p.x, p.z) > terrainHeight(p.x, p.z)) continue;
     assert.equal(walkable(p.x, p.z), false);
   }
 });
@@ -57,12 +59,38 @@ test('the expanded island connects the village, beach, piazza, viewpoint and pie
     visited.add(key);
     queue.push([x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]);
   }
-  for (const { x, z, name } of zones) assert.ok(visited.has(`${x},${z}`), name);
+  for (const { x, z, name, symbol } of zones) {
+    if (symbol !== 'T') assert.ok(visited.has(`${x},${z}`), name);
+  }
   assert.ok(visited.has(`0,${Math.floor(pier.end - .4)}`));
   assert.equal(walkable(pier.width / 2 + .5, pier.end - .5), false);
   assert.equal(walkable(0, pier.end + .5), false);
   assert.equal(groundHeight(0, pier.end - .5), pier.height);
   assert.ok(groundHeight(...hillTrail.at(-1)) > groundHeight(...hillTrail[0]) + 3);
+});
+
+test('both trabocchi have a connected ramp, dry deck, and water outside the rails', () => {
+  for (const site of trabocchi) {
+    const p = traboccoPoint(site, 0, -.55);
+    assert.equal(walkable(p.x, p.z), true, site.name);
+    for (let forward = .07; forward <= site.length; forward += .1) {
+      const { x, z } = traboccoPoint(site, 0, forward);
+      assert.equal(walkable(x, z), true, site.name);
+      assert.ok(groundHeight(x, z) >= .12);
+    }
+    for (let side = 0; side >= -2.3; side -= .1) {
+      const p = traboccoPoint(site, side, site.length + .04);
+      assert.equal(walkable(p.x, p.z), true, site.name);
+    }
+    for (const side of [-1, 1]) {
+      const p = traboccoPoint(site, side * (site.width / 2 + .3), site.length - 3);
+      assert.equal(walkable(p.x, p.z), false, site.name);
+    }
+    const winch = traboccoPoint(site, .64, site.length + .82);
+    assert.equal(walkable(winch.x, winch.z), false, site.name);
+  }
+  for (const { x, z } of [hinterland.ship, hinterland.windmill, hinterland.ruins]) assert.equal(walkable(x, z), false);
+  assert.ok(netHeight(0) > 2 && netHeight(Math.PI / .49) < -.19);
 });
 
 test('market aisles and the widened quay remain open without walking through stalls or buildings', () => {

@@ -1,6 +1,6 @@
-import { fort, hillTrail, pier, stalls, tavern, terrainHeight, zones } from './island.js';
+import { fort, hillTrail, marketActs, pier, stalls, tavern, terrainHeight, zones } from './island.js';
 
-export function sculptZones({ block, slab, column, gem, cone, roof, arch, ring, path, crate, lantern, awning }) {
+export function sculptZones({ block, beam, slab, column, gem, cone, roof, arch, ring, path, crate, lantern, awning }) {
   const cream = '#eddbb0';
   const wood = '#775841';
   const stone = '#b1a48b';
@@ -53,10 +53,81 @@ export function sculptZones({ block, slab, column, gem, cone, roof, arch, ring, 
       } else if (stock === 'stoffe') {
         block([teal, red, '#c7a55e'][i % 3], px, 1.25, pz, .38, .18, .65, .13 * (i % 2));
         block(ivory, px, 1.35, pz - .18, .38, .024, .049, .13 * (i % 2));
+      } else if (stock === 'pane') {
+        if (i < 2) column('#d5ae59', px, 1.25, pz, .19, .17, .19);
+        else if (i < 4) gem('#a15f48', px, 1.23, pz, .16, .09, .25, -.32);
+        else {
+          gem('#c78c49', px, 1.25, pz, .21, .13, .25, -.26);
+          for (const d of [-.09, .09]) block('#ecd5a0', px, 1.367, pz + d, .19, .02, .024, .35);
+        }
+      } else if (stock === 'ceramica') {
+        const hue = [red, '#b78b56', teal][i % 3];
+        gem(hue, px, 1.34, pz, .151, .18 + .08 * (i % 2), .14);
+        column(hue, px, 1.50 + .07 * (i % 2), pz, .07, .12, .07);
+        column(ivory, px, 1.57 + .07 * (i % 2), pz, .083, .033, .083);
+        if (i % 2) for (const side of [-1, 1]) ring(hue, px + side * .13, 1.48, pz, .057, .09, .04);
+      } else if (stock === 'carte' && i < 4) {
+        block(i % 2 ? '#dfc18a' : '#d1ab76', px, 1.16, pz, .36, .026, .59, .27);
+        beam('#a15d48', [px - .11, 1.176, pz - .12], [px + .1, 1.176, pz + .12], .023);
+        if (i % 2) beam('#a15d48', [px + .07, 1.176, pz - .08], [px - .075, 1.176, pz + .089], .019);
+      } else if (stock === 'carte') {
+        block(i % 2 ? red : teal, px, 1.22, pz, .40, .13, .65, .16);
+        for (const d of [-.20, .20]) block(ivory, px, 1.29, pz + d, .31, .028, .04, .16);
+        block('#ac6b53', px, .59, z - .64, .39, 1.04, .062);
+      } else if (stock === 'cambusa' && i < 3) {
+        beam('#b6bdaf', [px - .16, 1.21, z + .42], [px + .04, 1.22, z - .37], .07);
+        beam('#a78251', [px - .15, 1.23, z + .29], [px + .04, 1.23, z + .32], .048);
+        beam(wood, [px - .16, 1.23, z + .46], [px - .12, 1.23, z + .31], .068);
       } else if (i % 2 === 0) barrel(px + .12, pz, 1.16, .61);
     }
     crate(x + Math.sign(x) * 1.38, z + 1.22);
     if (stock === 'rum') for (const dx of [-1, -.18, .65]) barrel(x + dx, z + 1.4);
+    if (stock === 'pesce') for (let i = 0; i < 4; i++) {
+      const px = x - .91 + i * .45, y = 2.07 + i % 2 * .09;
+      beam(wood, [px, y, z - .94], [px, 2.43, z - .94], .022);
+      gem(i % 2 ? '#a7ae98' : '#688c84', px, y - .15, z - .94, .105, .215, .075);
+      gem('#a6ad99', px, y + .013, z - .94, .099, .065, .05);
+    }
+    if (stock === 'cambusa') {
+      const px = x + .83, pz = z + .07;
+      column(wood, px, 1.17, pz, .29, .10, .29);
+      column(wood, px, 1.87, pz, .29, .075, .29);
+      for (let i = 0; i < 10; i++) {
+        const a = i * Math.PI / 5;
+        block('#a08054', px + Math.cos(a) * .264, 1.52, pz + Math.sin(a) * .264, .023, .69, .023);
+      }
+      gem('#538466', px, 1.45, pz, .104, .15, .091);
+      gem('#af5945', px, 1.58, pz + .048, .098, .096, .082);
+      gem('#d8b461', px, 1.56, pz + .126, .043, .049, .055);
+      beam('#526d62', [px, 1.46, pz - .07], [px, 1.30, pz - .18], .049);
+      const bx = x + 1.16, bz = z - 1.16;
+      barrel(bx, bz);
+      column('#e4d5ae', bx, .754, bz, .295, .025, .295);
+      for (let i = 0; i < 4; i++) gem('#77968f', bx + (i - 1.5) * .12, .79, bz, .048, .045, .14, -.2);
+    }
+  }
+  {
+    const { x, z, width, depth } = marketActs.tent;
+    const fabric = '#78576d';
+    block(fabric, x, 1.29, z + depth / 2, width, 2.58, .11);
+    for (const side of [-1, 1]) {
+      block(fabric, x + side * width / 2, 1.29, z, .11, 2.58, depth);
+      block('#a47786', x + side * 1.42, 1.19, z - depth / 2, .85, 2.37, .10);
+    }
+    roof(fabric, x, 2.86, z, width + .32, 1.13, depth * .64);
+    block(wood, x, .58, z + .32, 1.55, 1.13, .72);
+    gem('#a4b9a5', x, 1.30, z + .32, .21, .2, .21);
+    lantern(x - 1.15, 2.19, z - depth / 2 - .1);
+    lantern(x + 1.15, 2.19, z - depth / 2 - .1);
+  }
+  {
+    const { x, z } = marketActs.auction;
+    block(wood, x, .18, z, 2.65, .35, 1.82);
+    crate(x + .73, z + .36, .36);
+    crate(x - .93, z + .45, .36);
+    barrel(x - 1.52, z + .92);
+    block('#dfc48d', x, 1.24, z + .65, .68, .38, .08);
+    block(wood, x, .72, z + .67, .11, .81, .11);
   }
   for (const side of [-1, 1]) {
     const x = side * 4.05, z = side < 0 ? 33.4 : 30.65;

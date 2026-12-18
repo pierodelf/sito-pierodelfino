@@ -2,7 +2,7 @@ import {
   BoxGeometry, Color, CylinderGeometry, Group, IcosahedronGeometry, InstancedMesh, Matrix4, MeshLambertMaterial,
   Object3D, Quaternion, SphereGeometry, Vector3,
 } from 'three';
-import { groundHeight, stalls } from './island.js';
+import { groundHeight, marketActs, stalls, trabocchi, traboccoPoint } from './island.js';
 
 const tau = Math.PI * 2;
 const skinShades = ['#cd9879', '#b47d56', '#a06d51', '#dfad89', '#84543e', '#bb876f', '#e0ba96'];
@@ -227,6 +227,20 @@ const cast = [
   { action: 'chat', x: -7.05, z: 7.16, yaw: .15, hint: 'Cerchi aiuto con un sito? Passa dall’officina.', shirt: '#7d8e69', pants: '#685d56' },
   { action: 'chat', x: 10.55, z: 6.3, yaw: -.65, hint: 'Nella galleria trovi i progetti di Piero.', shirt: '#bc9065', pants: '#6b707f' },
   { action: 'chat', x: 12.5, z: -5.6, yaw: -.7, hint: 'Nel faro trovi i contatti di Piero.', shirt: '#81968a', pants: '#746455', hat: 'cap' },
+  ...trabocchi.map(site => ({
+    action: 'winch', ...traboccoPoint(site, .64, site.length + .23), yaw: site.yaw,
+    netPhase: site.phase, scale: 1, shirt: site.trim, pants: '#61584c', hat: 'cap',
+    hint: 'Questa è una rete a bilancia: con l’argano la caliamo in mare e la issiamo piano.',
+  })),
+  { action: 'music', ...marketActs.music, yaw: 1.13, shirt: '#826058', pants: '#626f62', hat: 'tricorn',
+    hint: 'Una moneta per una canzone di mare?' },
+  { action: 'juggle', ...marketActs.juggling, yaw: -.91, shirt: '#ab7952', pants: '#5f6a75', hat: 'cap' },
+  { action: 'sell', ...marketActs.auction, yaw: .62, rise: .35, shirt: '#9d6c4b', pants: '#586055', hat: 'tricorn',
+    hint: 'Tre sacchi e un barile! All’asta: chi offre di più?' },
+  { action: 'haggle', x: -15.0, z: 24.8, yaw: -2.49, shirt: '#718574', pants: '#685c50' },
+  { action: 'haggle', x: -16.1, z: 25.36, yaw: 3, shirt: '#b48860', pants: '#616978' },
+  { action: 'chat', x: 17.8, z: 17.68, yaw: Math.PI, shirt: '#895669', pants: '#514c67',
+    hint: 'La chiromante legge la mano, ma il vento non dice tutto!' },
   ...stalls.flatMap(({ x, z, color, cry }, i) => [
     { action: 'sell', x: x - .39, z: z + .97, yaw: Math.PI, shirt: color, pants: '#615247', hat: 'apron', hint: cry },
     { action: 'haggle', x: x + .23 * (i % 2 ? 1 : -1), z: z - 1.53, yaw: .11 * (i % 2 ? -1 : 1),
@@ -288,7 +302,7 @@ export function makeVillagers(scene) {
         yaw = Math.atan2(Math.cos(a) * 2.68, -Math.sin(a) * 3.91);
         pose = { walk: Math.sin(a * 9) * .94, hip: .94 + Math.abs(Math.sin(a * 9)) * .043, lean: .112 };
       }
-      let y = groundHeight(x, z) + .022;
+      let y = groundHeight(x, z) + .022 + (p.rise ?? 0);
       const distance = camera.position.distanceToSquared(actor.position.set(x, y, z));
       if (playing && distance > 58 ** 2) continue;
       if (p.action === 'fish') {
@@ -313,6 +327,18 @@ export function makeVillagers(scene) {
         pose.elbows = [[-.29, 1.15, .06], [.32, 1.18, .18]];
         pose.hands = [[-.28, .95, .14], [.30 + wave * .11, 1.14 + wave * .16, p.action === 'haggle' ? .52 : .38]];
         pose.speech = Math.max(0, Math.sin(t * 2.2)) * Math.abs(Math.sin(t * 13));
+      } else if (p.action === 'winch') {
+        const angle = time * .49 + p.netPhase;
+        pose.lean = .065;
+        pose.elbows = [[-.31, .99, .08], [.31, 1.005, .13]];
+        pose.hands = [[-.26, .77 + Math.cos(angle) * .13, .55 + Math.sin(angle) * .13],
+          [.26, .77 - Math.cos(angle) * .13, .55 - Math.sin(angle) * .13]];
+      } else if (p.action === 'music') {
+        pose.elbows = [[-.4, 1.05, .16], [.38, 1.1, .15]];
+        pose.hands = [[-.41, 1.35, .42], [.12 + wave * .11, 1.09, .45 + wave * .04]];
+      } else if (p.action === 'juggle') {
+        pose.elbows = [[-.35, 1.12, .13], [.35, 1.12, .13]];
+        pose.hands = [[-.33, 1.14 + wave * .17, .42], [.33, 1.14 - wave * .17, .42]];
       } else if (p.action === 'drink') {
         pose.elbows = [[-.29, 1.15, .06], [.31, 1.16, .21]];
         pose.hands = [[-.28, .95, .14], [.19, 1.29 + Math.max(0, wave) * .29, .29]];
@@ -375,6 +401,19 @@ export function makeVillagers(scene) {
           prop(0, '#ad8357', 0, 1.12, .47, .58, .34, .34);
           prop(0, '#815f47', 0, 1.14, .65, .56, .052, .026);
         }
+      } else if (p.action === 'winch') {
+        for (const hand of pose.hands) link('#6d5140', [hand[0], .77, .55], hand, .045);
+      } else if (p.action === 'music') {
+        prop(1, '#aa7a4e', .13, 1.07, .37, .24, .24, .11);
+        prop(1, '#5b4939', .11, 1.095, .46, .064, .061, .018);
+        link('#9b734c', [.09, 1.08, .42], [-.46, 1.37, .43], .079);
+        link('#d5bd87', [.12, 1.09, .475], [-.46, 1.37, .475], .015);
+      } else if (p.action === 'juggle') {
+        for (let i = 0; i < 3; i++) {
+          const a = ((time * 1.12 + i / 3) % 1);
+          const x = (i % 2 ? -1 : 1) * (.35 - .7 * a);
+          prop(1, ['#ad5d44', '#d5ae57', '#638976'][i], x, 1.24 + 3.3 * a * (1 - a), .47 + .14 * (i % 2), .075, .075, .075);
+        }
       } else if (p.action === 'drink') {
         prop(2, '#ad8357', pose.hands[1][0] - .055, pose.hands[1][1] + .074, .32, .081, .154, .08);
       } else if (p.action === 'pull') {
@@ -427,7 +466,7 @@ export function makeVillagers(scene) {
       const d = Math.hypot(p.x - x, p.z - z);
       if (d < distance) { distance = d; person = p; }
     }
-    return person && { x: person.x, y: groundHeight(person.x, person.z) + 2.15 * person.scale, z: person.z, text: person.hint };
+    return person && { x: person.x, y: groundHeight(person.x, person.z) + 2.15 * person.scale + (person.rise ?? 0), z: person.z, text: person.hint };
   }
   return { paint, hint };
 }

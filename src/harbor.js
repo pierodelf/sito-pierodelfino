@@ -2,7 +2,7 @@ import {
   BoxGeometry, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, IcosahedronGeometry, InstancedMesh,
   Mesh, MeshLambertMaterial, Object3D, PlaneGeometry, ShaderMaterial,
 } from 'three';
-import { shoreRadii } from './island.js';
+import { shoreRadii, southInset } from './island.js';
 import { makeShips } from './ships.js';
 
 const hull = new IcosahedronGeometry(1);
@@ -39,6 +39,10 @@ function sea(scene) {
       void main() {
         vec2 p = seaPoint;
         vec2 q = p / vec2(${shoreRadii[0]}.0, ${shoreRadii[1]}.0);
+        if (p.y > 0.) for (int i = 0; i < 5; i++) {
+          float tilt = q.y * q.y / dot(q, q);
+          q.y = p.y / (${shoreRadii[1]}.0 - ${southInset}.0 * tilt);
+        }
         float angle = atan(q.y, q.x);
         float edge = length(q) - (1. + .095 * sin(3. * angle + .5) + .055 * cos(5. * angle - .5));
         float waves = sin(p.x * .91 + p.y * .29 - t * 1.5)
@@ -50,7 +54,7 @@ function sea(scene) {
         float foam = (1. - smoothstep(.012, .034, abs(edge - .018 - .013 * sin(angle * 12. + t * 1.25)))) * broken;
         float surf = (1. - smoothstep(.005, .017, abs(edge - .085 - .027 * sin(angle * 7. - t * 1.10)))) * .39 * broken;
         color = mix(color, wake, clamp(foam * .94 + surf, 0., 1.));
-        color = mix(color, haze, smoothstep(58., 180., depth));
+        color = mix(color, haze, smoothstep(78., 210., depth));
         gl_FragColor = vec4(color, 1.);
         #include <colorspace_fragment>
       }`,
@@ -126,7 +130,7 @@ function flock(scene) {
       const group = Math.floor(i / 3);
       const local = i % 3;
       const angle = group * 2.05 + .42 + t * (.17 + group * .025) - local * .078;
-      const radius = (group === 0 ? 23 : group === 1 ? 32 : 17) + local * 1.65;
+      const radius = (group === 0 ? 30 : group === 1 ? 41 : 22) + local * 1.65;
       bird.position.set(Math.cos(angle) * radius - 1, 5.35 + group * 2.19 + local * .45 + .48 * Math.sin(angle * 2 + i), Math.sin(angle) * radius);
       bird.rotation.set(.07, -angle, -.17);
       bird.updateMatrix();
