@@ -15,3 +15,18 @@ The before/after DevTools CPU profiles were dominated by main-thread idle sample
 After spatially batching the wider scenery under one vertex-colored material and rendering the cheaper water shader after the opaque scenery, the intermediate build still took **100.0 / 200.0 ms** with antialiasing enabled. Suppressing the water draw in a diagnostic run with MSAA still enabled gave **100.0 / 183.3 ms**. Disabling only MSAA on the same intermediate build gave **66.7 / 133.4 ms**, the largest measured effect. That identifies a substantial multisampling cost in this renderer and scene, not necessarily the sole cause of the earlier regression. The production build disables MSAA without reducing render resolution.
 
 Characters retain distance-driven stance and swing, fixed-length limb segments in standing and walking poses, and frustum culling. Distant poses refresh at 5 or 3 Hz and replay cached transforms. Visible actions and props reuse pose objects, joint targets and scratch vectors; the renderer still performs buffer uploads. Near characters use rounder meshes and tapered lathe limbs. Between 13 and 18 units the two detail levels use complementary 4×4 screen-space masks, with no transparent sorting. The extra geometry can increase triangle count even when frame time drops. Hardware GPU performance, GC impact, and real-phone performance were not measured.
+
+## Shipwrecks and sharks
+
+Run the same 24-interval benchmark five times per build, alternating a clean preview of `3276918` with the candidate on the same Chromium instance. The table reports the median run p50 and p95; the underlying intervals move in roughly 16.7 ms refresh steps, so differences smaller than a step do not establish a performance change.
+
+| Alternating series | Draws | Median triangles | Frame p50 | Frame p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Control for `14b38df` | 52 | 168,170 | 66.7 ms | 149.9 ms |
+| Original wreck build (`14b38df`) | 52 | 165,122 | 83.3 ms | 150.0 ms |
+| Control for revised sea and sharks | 52 | 168,170 | 83.2 ms | 150.0 ms |
+| Revised sea and sharks | 52 | 165,122 | 83.3 ms | 133.4 ms |
+
+The original wreck build was one refresh step slower at p50 in three pairs and tied in two; the run-median p95 was unchanged at refresh-step precision. The two control series themselves differ by one step at p50. With the revision, the p50 ties the paired control at refresh-step precision and the p95 improves by one step; the earlier single 66.6 ms p50 is not consistently reproduced.
+
+DevTools CPU profiles of the original baseline and wreck build sampled 2,349 and 1,568 idle events respectively; neither attributed the delay to shark/wake JavaScript. Wrecks, including their torn sails, share the opaque static material. The opening view submits no shark meshes (the closest route is off-camera); the result therefore does not benchmark shark shader cost when they are visible. An arithmetic-only sea shader trial did not improve the median; the final version samples the shoreline on a coast-dense grid once and interpolates that distance, evaluating foam detail only near the shore. This is a whole-scene result, not proof that the sea caused the original regression.

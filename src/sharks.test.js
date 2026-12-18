@@ -14,7 +14,8 @@ test('shark routes stay clear of land, harbour and walkways, including the body 
         assert.ok(sharkWater(pose.x + offset * Math.sin(pose.yaw), pose.z + offset * Math.cos(pose.yaw)));
       }
       dives ||= pose.y < -.52;
-      surfaces ||= pose.y > -.19;
+      surfaces ||= pose.y + .72 > -.19;
+      assert.ok(pose.y + .277 < -.251, 'the top of the trunk stays below the wave trough');
     }
     assert.ok(dives && surfaces);
   }
@@ -28,10 +29,10 @@ test('shark animation omits off-camera routes and keeps the same pose when ambie
   camera.position.set(route.x, 3, route.z + 16);
   camera.lookAt(route.x, 0, route.z);
   update(2, camera);
-  const [body, tail, wake] = scene.children;
+  const [body, distant, wake] = scene.children;
   assert.ok(body.count > 0 && body.count < sharkRoutes.length);
-  assert.equal(tail.count, body.count);
-  assert.equal(wake.count, body.count);
+  assert.equal(wake.count, body.count + distant.count);
+  assert.ok(body.geometry.attributes.position.count > distant.geometry.attributes.position.count);
   const matrix = body.instanceMatrix.array.slice(0, 16);
   update(2, camera);
   assert.deepEqual(body.instanceMatrix.array.slice(0, 16), matrix);
@@ -40,6 +41,7 @@ test('shark animation omits off-camera routes and keeps the same pose when ambie
   camera.lookAt(route.x, 25, route.z + 40);
   update(3, camera);
   assert.equal(body.count, 0);
+  assert.equal(distant.count, 0);
 });
 
 test('each wreck is marked and the stranded boat does not block its approach', () => {

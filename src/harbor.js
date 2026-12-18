@@ -2,15 +2,34 @@ import {
   BoxGeometry, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, IcosahedronGeometry, InstancedMesh,
   Mesh, MeshLambertMaterial, Object3D, PlaneGeometry, ShaderMaterial,
 } from 'three';
-import { shoreRadii, southInset } from './island.js';
+import { shore, shoreRadii, southInset } from './island.js';
 import { makeShips } from './ships.js';
 
 const hull = new IcosahedronGeometry(1);
 const block = new BoxGeometry();
+export const seaLevel = -.19;
+export const waveHeight = `
+  float waveHeight(vec2 p, float t) {
+    return .036 * sin(p.x * .62 + p.y * .28 - t * 1.42)
+      + .025 * sin(p.y * 1.06 - p.x * .20 - t * 1.07);
+  }`;
 
 function sea(scene) {
   const geometry = new PlaneGeometry(480, 480, 64, 64).rotateX(-Math.PI / 2);
+  const positions = geometry.attributes.position;
+  const edges = new Float32Array(positions.count);
+  const spread = value => Math.abs(value) > 232.5 ? value : value * .27;
+  for (let i = 0; i < positions.count; i++) {
+    const x = spread(positions.getX(i)), z = spread(positions.getZ(i));
+    positions.setXYZ(i, x, 0, z);
+    const qx = x / shoreRadii[0];
+    let qz = z / shoreRadii[1];
+    if (z > 0) for (let j = 0; j < 5; j++) qz = z / (shoreRadii[1] - southInset * qz ** 2 / (qx ** 2 + qz ** 2));
+    edges[i] = Math.hypot(qx, qz) - shore(Math.atan2(qz, qx));
+  }
+  geometry.setAttribute('shoreEdge', new Float32BufferAttribute(edges, 1));
   const material = new ShaderMaterial({
+    depthWrite: false,
     uniforms: {
       t: { value: 0 },
       deep: { value: new Color('#38868c') },
@@ -20,13 +39,16 @@ function sea(scene) {
     },
     vertexShader: `
       uniform float t;
+      attribute float shoreEdge;
       varying vec2 seaPoint;
       varying float depth;
+      varying float edge;
+      ${waveHeight}
       void main() {
         seaPoint = position.xz;
+        edge = shoreEdge;
         vec3 p = position;
-        p.y += .036 * sin(p.x * .62 + p.z * .28 - t * 1.42);
-        p.y += .025 * sin(p.z * 1.06 - p.x * .20 - t * 1.07);
+        p.y += waveHeight(p.xz, t);
         vec4 view = modelViewMatrix * vec4(p, 1.0);
         depth = -view.z;
         gl_Position = projectionMatrix * view;
@@ -36,28 +58,24 @@ function sea(scene) {
       uniform vec3 deep, shallow, wake, haze;
       varying vec2 seaPoint;
       varying float depth;
+      varying float edge;
+      float ripple(float x) {
+        float v = 1. - 4. * abs(fract(x * .15915494 + .25) - .5);
+        return v * (1.5 - .5 * v * v);
+      }
       void main() {
         vec2 p = seaPoint;
-        float waves = sin(p.x * .91 + p.y * .29 - t * 1.5)
-          + .57 * sin(p.y * 1.58 - p.x * .13 - t * 1.28);
-        float light = smoothstep(.72, 1.46, waves) * (.12 + .06 * sin(p.x * .64 + t * .34));
-        vec2 q = p / vec2(${shoreRadii[0]}.0, ${shoreRadii[1]}.0);
-        vec3 color = deep;
+        float waves = ripple(p.x * .91 + p.y * .29 - t * 1.5)
+          + .57 * ripple(p.y * 1.58 - p.x * .13 - t * 1.28);
+        float light = smoothstep(.72, 1.46, waves) * (.12 + .06 * ripple(p.x * .64 + t * .34));
+        vec3 color = mix(shallow, deep, smoothstep(-.02, .56, edge));
         float foam = 0.;
-        if (dot(q, q) < 2.925) {
-          if (p.y > 0.) for (int i = 0; i < 5; i++) {
-            float tilt = q.y * q.y / max(dot(q, q), .0001);
-            q.y = p.y / (${shoreRadii[1]}.0 - ${southInset}.0 * tilt);
-          }
-          float angle = atan(q.y, q.x);
-          float edge = length(q) - (1. + .095 * sin(3. * angle + .5) + .055 * cos(5. * angle - .5));
-          color = mix(shallow, deep, smoothstep(-.02, .56, edge));
-          if (abs(edge) < .14) {
-            float broken = .66 + .34 * sin(angle * 59. + 2. * sin(angle * 21.) + t * .93);
-            float nearFoam = 1. - smoothstep(.012, .034, abs(edge - .018 - .013 * sin(angle * 12. + t * 1.25)));
-            float surf = 1. - smoothstep(.005, .017, abs(edge - .085 - .027 * sin(angle * 7. - t * 1.10)));
-            foam = (nearFoam * .94 + surf * .39) * broken;
-          }
+        if (abs(edge) < .14) {
+          float angle = atan(p.y / (p.y > 0. ? 34. : 43.), p.x / 47.);
+          float broken = .66 + .34 * sin(angle * 59. + 2. * sin(angle * 21.) + t * .93);
+          float nearFoam = 1. - smoothstep(.012, .034, abs(edge - .018 - .013 * sin(angle * 12. + t * 1.25)));
+          float surf = 1. - smoothstep(.005, .017, abs(edge - .085 - .027 * sin(angle * 7. - t * 1.10)));
+          foam = (nearFoam * .94 + surf * .39) * broken;
         }
         color = mix(color, wake, clamp(light + foam * (1. - light), 0., 1.));
         color = mix(color, haze, smoothstep(78., 210., depth));
@@ -66,7 +84,7 @@ function sea(scene) {
       }`,
   });
   const surface = new Mesh(geometry, material);
-  surface.position.y = -.19;
+  surface.position.y = seaLevel;
   surface.renderOrder = 1;
   surface.matrixAutoUpdate = false;
   surface.updateMatrix();
