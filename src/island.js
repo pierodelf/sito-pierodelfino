@@ -47,6 +47,27 @@ export const hinterland = {
   yard: { x: 31, z: 9 },
   ship: { x: 31, z: 9, width: 8.7, depth: 2.4, height: 2.8 },
 };
+export const nuraghi = [
+  { name: 'Nuraghe del Colle', x: -17, z: -22, radius: 3.28, height: 6.35, complex: true },
+  { name: 'Nuraghe della Costa', x: 32, z: -6, radius: 2.75, height: 4.75 },
+];
+export const nuragicLobes = [
+  [-3.65, -2.85], [3.65, -2.85], [-3.65, 2.85], [3.65, 2.85],
+].map(([x, z]) => ({ x, z, radius: 1.79 }));
+export const nuragicWalls = [
+  { x: -4, z: 0, width: 1.05, depth: 5.2 },
+  { x: 4, z: 0, width: 1.05, depth: 5.2 },
+  { x: 0, z: -3.12, width: 7.2, depth: 1.13 },
+  { x: -2.47, z: 3.12, width: 2.65, depth: 1.10 },
+  { x: 2.47, z: 3.12, width: 2.65, depth: 1.10 },
+];
+export const nuragicHuts = [
+  { x: -10, z: -25, width: 2.48, depth: 2.48 },
+  { x: -8, z: -28, width: 2.35, depth: 2.35 },
+  { x: -9.15, z: -21.25, width: 2.55, depth: 2.55 },
+];
+export const sacredWell = { x: -4.55, z: -27, width: 2.57, depth: 3.7 };
+export const giantsTomb = { x: 35.5, z: -11.1, width: 3.46, depth: 3.15 };
 export const trabocchi = [
   { angle: .36, length: 18, width: 1.79, phase: 0, name: 'Trabocco delle Vele', trim: '#9c6348' },
   { angle: -2.91, length: 17, width: 1.72, phase: 2.6, name: 'Trabocco degli Ulivi', trim: '#69776b' },
@@ -79,11 +100,12 @@ export const zones = [
   { name: 'Vigneto e mulino', symbol: 'V', ...hinterland.vineyard, height: 2.3 },
   { name: 'Cala del relitto', symbol: 'C', ...hinterland.cove, height: 2.3 },
   { name: 'Cantiere navale', symbol: 'N', x: hinterland.yard.x, z: hinterland.yard.z + 3, height: 2.4 },
+  ...nuraghi.map(site => ({ name: site.name, symbol: 'Nu', x: site.x, z: site.z + (site.complex ? 5 : 4), height: site.height * .6 })),
   ...trabocchi.map(site => ({ name: site.name, symbol: 'T', ...traboccoPoint(site, -2.12, site.length + 1.5), height: 2.7 })),
 ];
 export const directionsFromPiazza = [
   ...places.map(place => ({ label: place.room, target: doorstep(place) })),
-  ...zones.filter(({ symbol }) => ['P', 'S', '△', 'T'].includes(symbol)).map(zone => ({ label: zone.name, target: zone })),
+  ...zones.filter(({ symbol }) => ['P', 'S', '△', 'T', 'Nu'].includes(symbol)).map(zone => ({ label: zone.name, target: zone })),
   ...[osteria, tavern].map(place => ({ label: place.name, target: doorstep(place) })),
 ].map(({ label, target }) => ({ label, target, angle: Math.atan2(target.x - signpost.x, target.z - signpost.z) }));
 export const villageObstacles = [signpost, fountain, tavernTable, ...osteriaTables];
@@ -99,6 +121,7 @@ const landObstacles = [
   hinterland.windmill,
   hinterland.ruins,
   hinterland.ship,
+  ...nuragicHuts, sacredWell, giantsTomb,
 ];
 
 export function shore(angle) {
@@ -126,7 +149,20 @@ export function pierContains(x, z, margin = 0) {
 
 export function terrainHeight(x, z) {
   const radius = Math.hypot((x + 23) / 11.5, (z + 15) / 11.7);
-  return radius < 1 ? 3.9 * (1 - radius * radius) ** 2 : 0;
+  const ridge = Math.max(0, 1 - ((x + 17) / 12) ** 2 - ((z + 22) / 10) ** 2);
+  return (radius < 1 ? 3.9 * (1 - radius * radius) ** 2 : 0) + 1.52 * ridge ** 2;
+}
+
+export function nuragheBlocks(x, z) {
+  return nuraghi.some(site => {
+    const dx = x - site.x, dz = z - site.z;
+    const inAisle = Math.abs(dx) < .73 && dz > -.74;
+    if (!inAisle && Math.hypot(dx, dz) < site.radius + .25) return true;
+    return site.complex && (
+      nuragicLobes.some(lobe => Math.hypot(dx - lobe.x, dz - lobe.z) < lobe.radius + .25) ||
+      nuragicWalls.some(wall => Math.abs(dx - wall.x) < wall.width / 2 + .27 && Math.abs(dz - wall.z) < wall.depth / 2 + .27)
+    );
+  });
 }
 
 export function groundHeight(x, z) {
@@ -140,7 +176,7 @@ export function groundHeight(x, z) {
 export function walkable(x, z) {
   if (pierContains(x, z, .34)) return true;
   if (trabocchi.some(site => traboccoSurface(site, x, z, .31) !== undefined)) return true;
-  return shoreFraction(x, z) < .93 &&
+  return shoreFraction(x, z) < .93 && !nuragheBlocks(x, z) &&
     !landObstacles.some(p => Math.abs(x - p.x) < p.width / 2 + .39 && Math.abs(z - p.z) < p.depth / 2 + .39);
 }
 

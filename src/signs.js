@@ -61,7 +61,7 @@ export function makeSigns(scene) {
     const width = i < 5 ? 1.96 : 2.48;
     const x = signpost.x + Math.sin(angle) * (width / 2 + .04);
     const z = signpost.z + Math.cos(angle) * (width / 2 + .04);
-    const y = 1.15 + i * .285;
+    const y = .95 + i * .247;
     const offset = .034;
     face(i, 0, x + Math.sin(yaw) * offset, y, z + Math.cos(yaw) * offset, width, .405, yaw);
     face(i, 1, x - Math.sin(yaw) * offset, y, z - Math.cos(yaw) * offset, width, .405, yaw + Math.PI);

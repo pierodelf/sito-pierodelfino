@@ -1,15 +1,17 @@
 import {
   AmbientLight, BoxGeometry, BufferGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry,
-  DirectionalLight, DoubleSide, Float32BufferAttribute, Fog, IcosahedronGeometry, Mesh,
-  MeshLambertMaterial, PerspectiveCamera, Scene, TorusGeometry, Vector3, WebGLRenderer,
+  DirectionalLight, DoubleSide, Float32BufferAttribute, Fog, IcosahedronGeometry, InstancedMesh, Mesh,
+  MeshLambertMaterial, Object3D, PerspectiveCamera, Scene, TorusGeometry, Vector3, WebGLRenderer,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import { cameraArm, cameraBox, clampZoom, defaultZoom, zoomRange } from './camera.js';
 import { makeHarbor } from './harbor.js';
 import { makeInterior } from './interior.js';
-import { chapel, coastPoint, destinations, doorstep, fort, groundHeight, hinterland, marketActs, nearby, places, spawn, stalls, terrainHeight, villageObstacles, walkable, zones } from './island.js';
+import { chapel, coastPoint, destinations, doorstep, fort, groundHeight, hinterland, marketActs, nearby, nuraghi, nuragicLobes, places, spawn, stalls, terrainHeight, villageObstacles, walkable, zones } from './island.js';
 import { makeWindmill, sculptHinterland } from './hinterland.js';
 import { makePlayer, makeVillagers } from './people.js';
+import { sculptNuraghi } from './nuraghi.js';
 import { interiorSpawn, roomNearby, rooms, roomWalkable } from './rooms.js';
 import { makeSigns } from './signs.js';
 import { makeTrabocchi, sculptTrabocchi } from './trabocchi.js';
@@ -24,6 +26,9 @@ const cone = new ConeGeometry(1, 1, 7);
 const ridge = new CylinderGeometry(1, 1, 1, 3).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2);
 const arch = round.clone().rotateX(Math.PI / 2);
 const ring = new TorusGeometry(1, .17, 6, 16);
+const masonry = new ConvexGeometry([-.5, .5].flatMap((y, i) =>
+  [[-.49, -.24], [-.25, -.49], [.45, -.39], [.46, .31], [.19, .47], [-.47, .33]]
+    .map(([x, z], j) => new Vector3(x * (1 - i * .12), y + .054 * Math.sin(j * 4 + i), z * (1 - i * .14)))));
 const colors = {
   ivory: '#f2e0b9', red: '#bc5440', green: '#385744', dark: '#30483e', teal: '#417875',
   wood: '#694d3a', path: '#e1c48b', stone: '#898b71', shadow: '#8a9065',
@@ -297,7 +302,9 @@ function sculpt(scene) {
     batches.get(color).push(geometry.toNonIndexed());
     geometry.dispose();
   }
+  const stoneSites = [[], []];
   const shapes = { block, slab, path, crate, lantern, awning, beam,
+    masonry: (...stone) => stoneSites[Number(stone[1] > 0)].push(stone),
     column: (...args) => piece(round, ...args),
     gem: (...args) => piece(rock, ...args),
     cone: (...args) => piece(cone, ...args),
@@ -308,12 +315,37 @@ function sculpt(scene) {
   sculptZones(shapes);
   sculptTrabocchi(shapes);
   sculptHinterland(shapes);
+  sculptNuraghi(shapes);
+  const stoneMaterial = new MeshLambertMaterial({ color: '#ffffff', flatShading: true });
+  const stoneTransform = new Object3D();
+  const stoneColor = new Color();
+  const stoneMeshes = stoneSites.map(site => {
+    const mesh = new InstancedMesh(masonry, stoneMaterial, site.length);
+    site.forEach(([color, x, y, z, sx, sy, sz, yaw], i) => {
+      stoneTransform.position.set(x, y, z);
+      stoneTransform.rotation.y = yaw;
+      stoneTransform.scale.set(sx, sy, sz);
+      stoneTransform.updateMatrix();
+      mesh.setMatrixAt(i, stoneTransform.matrix);
+      mesh.setColorAt(i, stoneColor.set(color));
+    });
+    mesh.computeBoundingSphere();
+    scene.add(mesh);
+    return mesh;
+  });
 
   for (const [color, geometries] of batches) {
     const merged = mergeGeometries(geometries);
     scene.add(new Mesh(merged, new MeshLambertMaterial({ color, side: DoubleSide, flatShading: true })));
     geometries.forEach(geometry => geometry.dispose());
   }
+  return camera => {
+    for (const mesh of stoneMeshes) {
+      const distance = camera.position.distanceToSquared(mesh.boundingSphere.center);
+      if (distance < 38 ** 2) mesh.geometry = masonry;
+      else if (distance > 42 ** 2) mesh.geometry = box;
+    }
+  };
 }
 
 export function createWorld(canvas, container, onFrame, reducedMotion) {
@@ -333,7 +365,7 @@ export function createWorld(canvas, container, onFrame, reducedMotion) {
   player.position.set(spawn.x, .02, spawn.z);
   player.rotation.y = Math.PI;
   makeLandscape(scene);
-  sculpt(scene);
+  const detailStones = sculpt(scene);
   makeSigns(scene);
   const harbor = makeHarbor(scene);
   const fishing = makeTrabocchi(scene);
@@ -347,6 +379,14 @@ export function createWorld(canvas, container, onFrame, reducedMotion) {
   const exteriorArm = cameraArm([
     ...destinations, ...villageObstacles, { ...chapel, height: 5.3 }, { ...fort, height: 5.1 }, marketActs.tent,
     hinterland.windmill, hinterland.ship, { ...hinterland.ruins, bottom: terrainHeight(hinterland.ruins.x, hinterland.ruins.z) },
+    ...nuraghi.flatMap(site => [
+      ...[-1, 1].map(side => ({ x: site.x + side * (site.radius + 1) / 2, z: site.z, width: site.radius - 1,
+        depth: site.radius * 1.46, bottom: terrainHeight(site.x, site.z), height: site.height })),
+      ...(site.complex ? nuragicLobes.map(lobe => {
+        const x = site.x + lobe.x, z = site.z + lobe.z;
+        return { x, z, width: lobe.radius * 1.48, depth: lobe.radius * 1.48, bottom: terrainHeight(x, z), height: 3.26 };
+      }) : []),
+    ]),
     ...stalls.map(stall => ({ ...stall, width: 3.7, depth: 2.05, bottom: 2.35, height: .32 })),
     ...stalls.map(stall => ({ ...stall, width: 3.15, depth: 1.3, height: 1.28 })),
   ].map(cameraBox));
@@ -421,6 +461,7 @@ export function createWorld(canvas, container, onFrame, reducedMotion) {
       camera.lookAt(5, 0, 3.7);
     }
     if (!room) {
+      detailStones(camera);
       fishing(ambientTime);
       windmill(ambientTime);
       villagers.paint(ambientTime, camera, rowboat, playing, player.position, animated());
@@ -469,6 +510,7 @@ export function createWorld(canvas, container, onFrame, reducedMotion) {
     }
     const length = playing ? Math.hypot(inputX, inputZ) : 0;
     const moving = length > .035;
+    let traveled = 0;
     if (moving) {
       const cos = Math.cos(yaw);
       const sin = Math.sin(yaw);
@@ -476,22 +518,25 @@ export function createWorld(canvas, container, onFrame, reducedMotion) {
       const dx = (inputX * cos + inputZ * sin) * step;
       const dz = (inputZ * cos - inputX * sin) * step;
       const canWalk = room ? (x, z) => roomWalkable(rooms[room.id], x, z) : walkable;
-      if (canWalk(player.position.x + dx, player.position.z)) player.position.x += dx;
-      if (canWalk(player.position.x, player.position.z + dz)) player.position.z += dz;
-      if (dx || dz) {
-        const facing = Math.atan2(dx, dz) - player.rotation.y;
+      const ax = canWalk(player.position.x + dx, player.position.z) ? dx : 0;
+      player.position.x += ax;
+      const az = canWalk(player.position.x, player.position.z + dz) ? dz : 0;
+      player.position.z += az;
+      traveled = Math.hypot(ax, az);
+      if (traveled > 0) {
+        const facing = Math.atan2(ax, az) - player.rotation.y;
         player.rotation.y += Math.atan2(Math.sin(facing), Math.cos(facing)) * (reducedMotion.matches ? 1 : 1 - Math.exp(-delta * 14));
       }
-      gait += delta * 10.5;
     }
+    gait = reducedMotion.matches ? 0 : gait + ((traveled > 0 ? 1 : 0) - gait) * (1 - Math.exp(-delta * 15));
+    if (gait < .002) gait = 0;
     const ambientOn = animated();
     if (ambientOn && (!room || patrons.has(room.id))) ambientTime += delta;
     const repaintAmbient = ambientOn && (moving || time - ambientFrame >= 32);
-    const settling = !moving && stepped;
+    const settling = !moving && (stepped || gait > 0);
     stepped = moving;
     if (moving || settling || (playing && repaintAmbient)) {
-      const stride = moving && !reducedMotion.matches ? Math.sin(gait) * .68 : 0;
-      pose(stride, Number(moving) * Number(!reducedMotion.matches), ambientOn ? Math.sin(time / 430) : 0);
+      pose(reducedMotion.matches ? 0 : traveled, gait, ambientOn ? Math.sin(time / 430) : 0);
     }
     if (repaintAmbient) {
       if (!room) rowboat = harbor(ambientTime);
@@ -599,7 +644,7 @@ export function createWorld(canvas, container, onFrame, reducedMotion) {
       document.removeEventListener('visibilitychange', wake);
       reducedMotion.removeEventListener('change', wake);
       cancelAnimationFrame(frame);
-      const shared = [box, round, disk, rock, foliage, cone, ridge, arch, ring];
+      const shared = [box, round, disk, rock, foliage, cone, ridge, arch, ring, masonry];
       for (const model of [scene, ...interiors.values()]) model.traverse(node => {
         if (!node.isMesh) return;
         if (!shared.includes(node.geometry)) node.geometry.dispose();

@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { coastPoint, doorstep, fort, groundHeight, hillTrail, nearby, pier, pierContains, places, shoreRadii, spawn, stalls, tavern, walkable, zones } from './island.js';
 import { interiorSpawn, roomExit, roomNearby, rooms, roomWalkable } from './rooms.js';
-import { destinations, directionsFromPiazza, fountain, hinterland, osteria, signpost, terrainHeight, trabocchi, traboccoPoint } from './island.js';
+import { destinations, directionsFromPiazza, fountain, hinterland, nuraghi, nuragicLobes, osteria, signpost, terrainHeight, trabocchi, traboccoPoint } from './island.js';
 import { netHeight } from './trabocchi.js';
 
 test('the player starts inland without an interaction prompt', () => {
@@ -60,6 +60,17 @@ test('the shore keeps the player out of the sea at every angle', () => {
     const p = coastPoint(i * Math.PI / 16, .98);
     if (pierContains(p.x, p.z) || groundHeight(p.x, p.z) > terrainHeight(p.x, p.z)) continue;
     assert.equal(walkable(p.x, p.z), false);
+  }
+});
+
+test('nuraghi have signposted approaches, walkable south passages, and solid stone walls', () => {
+  for (const site of nuraghi) {
+    const zone = zones.find(mark => mark.name === site.name);
+    assert.ok(directionsFromPiazza.some(board => board.target === zone));
+    for (let z = zone.z; z > site.z - .6; z -= .15) assert.equal(walkable(site.x, z), true, site.name);
+    assert.equal(walkable(site.x + site.radius - .25, site.z), false);
+    assert.equal(walkable(site.x, site.z - site.radius + .25), false);
+    if (site.complex) for (const lobe of nuragicLobes) assert.equal(walkable(site.x + lobe.x, site.z + lobe.z), false);
   }
 });
 

@@ -1,16 +1,20 @@
 import {
-  BoxGeometry, Color, CylinderGeometry, Group, IcosahedronGeometry, InstancedMesh, Matrix4, MeshLambertMaterial,
-  Object3D, Quaternion, SphereGeometry, Vector3,
+  BoxGeometry, Color, CylinderGeometry, Frustum, Group, IcosahedronGeometry, InstancedMesh, Matrix4, MeshLambertMaterial,
+  Object3D, Quaternion, Sphere, SphereGeometry, Vector3,
 } from 'three';
-import { groundHeight, marketActs, stalls, tavernTable, trabocchi, traboccoPoint } from './island.js';
+import { groundHeight, marketActs, nuraghi, stalls, tavernTable, trabocchi, traboccoPoint } from './island.js';
+import { hinge, stepFoot, stride } from './locomotion.js';
 
 const tau = Math.PI * 2;
 const skinShades = ['#cd9879', '#b47d56', '#a06d51', '#dfad89', '#84543e', '#bb876f', '#e0ba96'];
 const hairShades = ['#49372f', '#584236', '#83776b', '#362e2a', '#885537', '#54423c', '#b19876'];
-const shared = [new BoxGeometry(), new IcosahedronGeometry(1, 1), new CylinderGeometry(1, .64, 1, 8),
-  new SphereGeometry(1, 12, 8), new CylinderGeometry(.7, 1, 1, 8)];
+const shared = [new BoxGeometry(), new IcosahedronGeometry(1, 0), new CylinderGeometry(1, .64, 1, 8),
+  new SphereGeometry(1, 10, 7), new CylinderGeometry(.7, 1, 1, 8)];
 const material = new MeshLambertMaterial({ color: '#ffffff' });
 const tint = new Color();
+const sides = [-1, 1];
+const limb = Array.from({ length: 6 }, () => [0, 0, 0]);
+const stashWidth = 20;
 
 function crowdBatch(capacity) {
   const group = new Group();
@@ -28,20 +32,43 @@ function crowdBatch(capacity) {
   const direction = new Vector3();
   const up = new Vector3(0, 1, 0);
   const rotation = new Quaternion();
+  let capture;
 
   function write(shape, color, root) {
     const mesh = meshes[shape];
     const i = mesh.count++;
     mesh.setMatrixAt(i, matrix.multiplyMatrices(root, basis.matrix));
     mesh.setColorAt(i, tint.set(color));
+    if (capture) {
+      const at = capture.count++ * stashWidth;
+      matrix.toArray(capture.parts, at);
+      tint.toArray(capture.parts, at + 16);
+      capture.parts[at + 19] = shape;
+    }
   }
   return {
     group,
     begin() { meshes.forEach(mesh => { mesh.count = 0; }); },
+    capture(cache) { capture = cache; if (cache) cache.count = 0; },
+    replay(cache) {
+      for (let i = 0; i < cache.count * stashWidth; i += stashWidth) {
+        const mesh = meshes[cache.parts[i + 19]];
+        const index = mesh.count++;
+        mesh.setMatrixAt(index, matrix.fromArray(cache.parts, i));
+        mesh.setColorAt(index, tint.fromArray(cache.parts, i + 16));
+      }
+    },
     commit() {
       meshes.forEach(mesh => {
+        if (!mesh.count) return;
+        mesh.instanceMatrix.clearUpdateRanges();
+        mesh.instanceMatrix.addUpdateRange(0, mesh.count * 16);
         mesh.instanceMatrix.needsUpdate = true;
-        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        if (mesh.instanceColor) {
+          mesh.instanceColor.clearUpdateRanges();
+          mesh.instanceColor.addUpdateRange(0, mesh.count * 3);
+          mesh.instanceColor.needsUpdate = true;
+        }
       });
     },
     part(root, shape, color, x, y, z, sx, sy, sz, tilt = 0, yaw = 0) {
@@ -65,7 +92,7 @@ function crowdBatch(capacity) {
   };
 }
 
-function skeleton(batch, root, palette, pose, detail, style) {
+function skeleton(batch, root, palette, pose, detail, style, refinement = 1) {
   const [skin, hair, shirt, pants, shoes, accessory] = palette;
   const hip = pose.hip ?? .91;
   const leaning = pose.lean ?? 0;
@@ -88,24 +115,28 @@ function skeleton(batch, root, palette, pose, detail, style) {
     batch.part(root, shape, color, x * cos + z * sin - sway * .48, headY + y, headZ - x * sin + z * cos, sx, sy, sz, tilt, turn);
   const age = style.age;
   face(rounded, skin, 0, .018, -.012, age === 'child' ? .13 : .114, .144, .115);
-  if (detail) face(3, skin, 0, -.055, .026, .086, .08, .087);
+  if (detail) face(3, skin, 0, -.055, .026, .086 * refinement, .08 * refinement, .087 * refinement);
   face(rounded, hair, 0, .08, -.038, .12, .095, .112, .11);
   if (detail) {
+    const motion = (pose.cloth ?? pose.walk ?? 0) * .032;
     if (style.hair === 'tied') {
       face(3, hair, 0, .02, -.132, .067, .066, .07);
-      face(3, hair, .01, -.052, -.154, .05, .09, .052, .14);
+      face(3, hair, .01 + motion, -.052, -.154, .05, .09, .052, .14 - motion * 4);
     } else if (style.hair === 'wave') {
       face(3, hair, -.047, .104, .039, .077, .055, .065, .35);
       face(3, hair, .061, .084, .026, .061, .045, .063, -.25);
     } else {
       face(3, hair, .014, .098, .044, .098, .04, .041, -.28);
     }
-    const blinkScale = pose.blink ? .18 : 1;
+    const blinkScale = (pose.blink ? .18 : 1) * refinement;
     for (const side of [-1, 1]) {
       face(3, skin, side * .107, -.019, -.008, .024, .038, .023, -side * .12);
-      face(3, '#ece0cb', side * .047, .023, .093, .026, .013 * blinkScale, .018, side * -.075);
-      face(3, style.iris, side * .044, .023, .107, .011, .0115 * blinkScale, .008);
-      if (!pose.blink) face(3, '#332820', side * .043, .023, .114, .0048, .006, .004);
+      face(3, '#ece0cb', side * .047, .023, .093, .026 * refinement, .013 * blinkScale, .018, side * -.075);
+      face(3, style.iris, side * .044, .023, .107, .011 * refinement, .0115 * blinkScale, .008);
+      if (!pose.blink && refinement > .65) {
+        face(3, '#332820', side * .043, .023, .114, .0048, .006, .004);
+        face(3, '#f4e7cd', side * .044 - .003, .027, .117, .0028, .0025, .002);
+      }
       face(3, hair, side * .047, .05, .099, .028, .008, .012, side * -.14);
       if (age === 'older') face(3, '#986a53', side * .055, .004, .105, .022, .003, .005, side * -.14);
     }
@@ -126,7 +157,7 @@ function skeleton(batch, root, palette, pose, detail, style) {
     face(1, hat, 0, .102, .113, .102, .038, .11);
     if (detail) face(0, '#c79a58', 0, .132, .123, .112, .022, .031);
     if (accessory === 'captain') {
-      part(1, shirt, 0, hip - .03, -.06, .248, .29, .178);
+      part(1, shirt, sway * .55, hip - .03, -.062 - Math.abs(sway) * .44, .248, .29, .178, sway * 1.7);
       part(0, '#eddbb6', 0, shoulder - .065, leaning + .148, .137, .154, .041);
       for (const side of [-1, 1]) {
         part(0, '#c39856', side * .111, shoulder - .147, leaning + .149, .046, .214, .025, side * .23);
@@ -158,32 +189,48 @@ function skeleton(batch, root, palette, pose, detail, style) {
       part(0, '#b89355', sway * .42, hip + .147, .159, .048, .045, .016);
     }
   }
+  const [pivot, goal, pole, joint, tip, cuff] = limb;
   for (let i = 0; i < 2; i++) {
-    const side = i ? 1 : -1;
+    const side = sides[i];
     const driving = (pose.walk ?? 0) * side;
     const kneeZ = pose.knees ?? driving * .242;
     const ankleZ = pose.feet ?? driving * .45;
     const ankleY = pose.ankles ?? (.12 + Math.max(0, -driving) * .18);
-    const knee = [side * .101 + sway * .32, Math.max(.24, hip - .388 + Math.max(0, -driving) * .055), kneeZ];
-    const ankle = [side * .11, ankleY, ankleZ];
-    if (!style.skirt) link(pants, [side * .103 + sway, hip + .035, 0], knee, .086, 2, .089);
+    pivot[0] = side * .103 + sway; pivot[1] = hip + .035; pivot[2] = 0;
+    goal[0] = side * .11; goal[1] = ankleY; goal[2] = ankleZ;
+    pole[0] = side * .101; pole[1] = hip - .37; pole[2] = .34;
+    if (pose.distance !== undefined) stepFoot(pose.distance, i * .5, pose.activity, goal);
+    if (pose.knees === undefined) hinge(pivot, goal, pole, .447, .436, joint, tip);
+    else {
+      joint[0] = pole[0]; joint[1] = Math.max(.24, hip - .388); joint[2] = kneeZ;
+      tip[0] = goal[0]; tip[1] = goal[1]; tip[2] = goal[2];
+    }
+    const knee = joint, ankle = tip;
+    if (!style.skirt) link(pants, pivot, knee, .086, 2, .089);
     link(style.skirt ? shoes : pants, knee, ankle, .068, 2, .073);
     part(rounded, shoes, ankle[0], ankle[1] - .034, ankle[2] + .054, .069, .073, .129);
     if (detail) {
       part(2, shoes, ankle[0], ankle[1] + .045, ankle[2], .062, .144, .064);
       part(1, '#534135', ankle[0], ankle[1] - .088, ankle[2] + .063, .073, .022, .132);
     }
-    const elbow = pose.elbows?.[i] ?? [side * .244 - sway * .3, hip + .27, leaning - driving * .245];
-    const hand = pose.hands?.[i] ?? [side * .239, hip + .015, leaning - driving * .396 + .043 + breathing * .017];
-    const arm = [side * .202 - sway * .63, shoulder - .064, leaning];
-    const cuff = arm.map((v, j) => v + (elbow[j] - v) * .63);
+    pivot[0] = side * .202 - sway * .63; pivot[1] = shoulder - .064; pivot[2] = leaning;
+    goal[0] = side * .239; goal[1] = hip + .015; goal[2] = leaning - driving * .396 + .043 + breathing * .017;
+    pole[0] = side * .39; pole[1] = hip + .27; pole[2] = leaning - driving * .18 - .19;
+    const authored = pose.hands?.[i];
+    hinge(pivot, authored ?? goal, pose.elbows?.[i] ?? pole, .274, .262, joint, tip);
+    if (authored) for (let j = 0; j < 3; j++) authored[j] = tip[j];
+    const arm = pivot, elbow = joint, hand = tip;
+    for (let j = 0; j < 3; j++) cuff[j] = arm[j] + (elbow[j] - arm[j]) * .63;
     const longSleeve = accessory === 'captain' || accessory === 'guard';
     link(shirt, arm, cuff, .071, 2, .077);
     link(longSleeve ? shirt : skin, cuff, elbow, .053, 2, .056);
     link(longSleeve ? shirt : skin, elbow, hand, .044, 2, .047);
     if (detail && longSleeve) part(3, '#d1b78b', hand[0], hand[1] + .035, hand[2], .045, .034, .052);
     part(rounded, skin, ...hand, .045, .066, .052);
-    if (detail) part(3, skin, hand[0] - side * .032, hand[1] + .015, hand[2] + .029, .021, .037, .024, side * -.24);
+    if (detail) {
+      part(3, skin, hand[0] - side * .032, hand[1] + .015, hand[2] + .029, .021 * refinement, .037 * refinement, .024, side * -.24);
+      if (refinement > .65) part(3, skin, hand[0] + side * .006, hand[1] - .045, hand[2] + .016, .031, .027, .031);
+    }
   }
 }
 
@@ -193,14 +240,18 @@ const playerStyle = { age: 'adult', hair: 'wave', iris: '#596b5a' };
 
 export function makePlayer() {
   const batch = crowdBatch(52);
-  function pose(step, activity, still) {
+  const rig = { distance: 0, activity: 0, hip: .915, walk: 0, lean: 0, breath: 0, cloth: 0 };
+  function pose(traveled, activity, still) {
+    rig.distance = (rig.distance + traveled / 1.08) % stride;
+    const phase = rig.distance / stride * tau;
+    rig.activity = activity;
+    rig.hip = .904 + (Math.abs(Math.sin(phase)) * .031 - .012) * activity + still * .009;
+    rig.walk = Math.cos(phase) * activity * .64;
+    rig.lean = activity * .055 + still * .018;
+    rig.breath = still;
+    rig.cloth = Math.sin(phase - .53) * activity;
     batch.begin();
-    skeleton(batch, identity, playerPalette, {
-      hip: .915 + Math.abs(step) * .042 + still * .018,
-      walk: step,
-      lean: activity * .055 + still * .018,
-      breath: still,
-    }, true, playerStyle);
+    skeleton(batch, identity, playerPalette, rig, true, playerStyle);
     batch.commit();
   }
   pose(0, 0, 0);
@@ -260,6 +311,8 @@ const cast = [
     hint: 'Hai promesso un giro a tutta la ciurma!' },
   { action: 'argue', x: -11.92, z: 23.13, yaw: -1.89, shirt: '#667b76', pants: '#655245', hat: 'tricorn',
     hint: 'Una storia di mare sì, un giro non ricordo!' },
+  { action: 'chat', x: nuraghi[0].x + 1.82, z: nuraghi[0].z + 6.55, yaw: .19, shirt: '#897a56', pants: '#6a6654', hat: 'bag',
+    hint: 'I nuraghi sono torri dell’età del Bronzo. Le pietre erano posate a secco, senza malta.' },
 ];
 
 export function makeVillagers(scene, indoorCast) {
@@ -268,7 +321,9 @@ export function makeVillagers(scene, indoorCast) {
   const batch = crowdBatch(people.length * 45);
   const actor = new Object3D();
   const props = new Matrix4();
-  const screen = new Vector3();
+  const frustum = new Frustum();
+  const bounds = new Sphere(new Vector3(), 1.49);
+  const projectionView = new Matrix4();
   scene.add(batch.group);
   const villagers = people.map((person, i) => {
     const age = person.action === 'kid' ? 'child' : i % 6 === 2 ? 'older' : 'adult';
@@ -276,6 +331,8 @@ export function makeVillagers(scene, indoorCast) {
       ...person, phase: i * 1.37, scale: person.scale ?? (.91 + .036 * (i % 5)),
       build: [.89, 1.03, 1.19, .97, 1.1][i % 5],
       turn: 0,
+      cache: { parts: new Float32Array(56 * stashWidth), count: 0, sample: -1 },
+      motion: 0, lastX: person.x, lastZ: person.z, lastTime: undefined,
       palette: [skinShades[i % 7], age === 'older' ? hairShades[2] : hairShades[(i + 2) % 7],
         person.shirt, person.pants, '#58483c', person.hat],
       style: {
@@ -298,6 +355,7 @@ export function makeVillagers(scene, indoorCast) {
   function paint(time, camera, rowboat, playing, player, animated) {
     batch.begin();
     camera.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(projectionView.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const p of villagers) {
       const t = time + p.phase;
       let x = p.x, z = p.z, yaw = p.yaw ?? 0;
@@ -324,8 +382,27 @@ export function makeVillagers(scene, indoorCast) {
         roll = Math.sin(t * 3.2) * .16;
       }
       let y = floorAt(x, z) + .022 + (p.rise ?? 0);
+      if (p.action === 'row') { x = rowboat.position.x; z = rowboat.position.z; y = rowboat.position.y + .16; }
       const distance = camera.position.distanceToSquared(actor.position.set(x, y, z));
       if (playing && distance > 58 ** 2) continue;
+      bounds.center.set(x, y + .98, z);
+      if (!frustum.intersectsSphere(bounds)) continue;
+      const far = !playing || distance >= 21 ** 2;
+      const sample = Math.floor(time * 8 + p.phase);
+      if (far && p.cache.sample === sample) {
+        batch.replay(p.cache);
+        continue;
+      }
+      if (p.dx || p.action === 'chase' || p.action === 'stagger') {
+        const elapsed = time - (p.lastTime ?? time);
+        const travel = elapsed > 0 && elapsed < .26 ? Math.hypot(x - p.lastX, z - p.lastZ) : 0;
+        p.motion = (p.motion + travel / p.scale) % stride;
+        pose.distance = p.motion;
+        pose.activity = animated ? Math.min(1, travel / Math.max(elapsed * .72, .0001)) : 0;
+        pose.walk = Math.cos(p.motion / stride * tau) * pose.activity * .65;
+        pose.hip = .901 + Math.abs(pose.walk) * .025;
+        p.lastX = x; p.lastZ = z; p.lastTime = time;
+      }
       if (p.action === 'fish') {
         pose.hands = [[-.13, 1.09 + wave * .022, .37], [.22, 1.16 + wave * .06, .41]];
         pose.elbows = [[-.31, 1.13, .14], [.35, 1.17, .15]];
@@ -392,9 +469,8 @@ export function makeVillagers(scene, indoorCast) {
           hands: [[-.55, .69 + wave * .06, .22 + wave * .19], [.55, .69 + wave * .06, .22 + wave * .19]],
         };
       }
-      screen.set(x, y + .98, z).project(camera);
-      if (playing && (screen.z > 1 || Math.abs(screen.x) > 1.5 || Math.abs(screen.y) > 1.65)) continue;
-      const detail = playing && distance < 17 ** 2;
+      const refinement = playing ? Math.max(0, Math.min(1, (19.5 - Math.sqrt(distance)) / 7)) : 0;
+      const detail = refinement > .07;
       if (detail && animated && !['sun', 'row', 'sleep', 'argue'].includes(p.action)) {
         const dx = player.x - x, dz = player.z - z;
         const angle = Math.atan2(dx, dz) - yaw;
@@ -412,7 +488,11 @@ export function makeVillagers(scene, indoorCast) {
       actor.rotation.set(pitch * Math.cos(yaw), yaw, pitch * -Math.sin(yaw) + roll);
       actor.scale.set(p.scale * p.build, p.scale, p.scale * (.7 + p.build * .3));
       actor.updateMatrix();
-      skeleton(batch, actor.matrix, p.palette, pose, detail, p.style);
+      if (far) {
+        p.cache.sample = sample;
+        batch.capture(p.cache);
+      } else p.cache.sample = -1;
+      skeleton(batch, actor.matrix, p.palette, pose, detail, p.style, refinement);
       const prop = (shape, color, ...sizes) => batch.part(actor.matrix, shape, color, ...sizes);
       const link = (color, a, b, width) => batch.segment(actor.matrix, color, a, b, width);
       if (p.action === 'fish') {
@@ -464,6 +544,7 @@ export function makeVillagers(scene, indoorCast) {
         props.makeTranslation(x - .41, y + .16 + Math.abs(Math.sin(t * 6)) * .62, z + .6);
         batch.part(props, 1, '#e6aa63', 0, 0, 0, .157, .157, .157);
       }
+      if (far) batch.capture(null);
     }
     for (let i = 0; !indoorCast && i < 4; i++) {
       const t = time * (i === 3 ? .75 : 1.54) + i * 2.17;
