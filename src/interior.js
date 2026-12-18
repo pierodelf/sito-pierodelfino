@@ -216,6 +216,50 @@ export function makeInterior(id, redraw) {
     cylinder('#ddb776', -4.6, 1.28, -3.8, .73, .38, .57);
     cylinder('#668781', -4.6, 1.55, -3.8, .89, .16, .66);
     print(4.5, 3.5, 1.6, 1.2); plant(5.72, -.2);
+  } else if (id === 'osteria' || id === 'taverna') {
+    const inn = id === 'osteria';
+    const [counter, longTable, smallTable, hearth, stock, sideTable] = items;
+    windowAt(.25, 3.22, 2.38, 1.86);
+    rug(.1, .75, 3.12, 5.37, inn ? '#78825c' : '#92594a');
+    table(counter, 1.28, trim);
+    block(wood, counter.x, .65, counter.z + .61, counter.width - .09, 1.15, .14);
+    for (let i = 0; i < 8; i++) {
+      block(inn ? '#a47f54' : '#8a5d46', 1.66 + .48 * i, .67, counter.z + .697, .25, 1.06, .04);
+      cylinder(i % 2 ? '#57694d' : '#a47555', 1.68 + .49 * i, 1.51, counter.z - .22, .085, .30, .085);
+      cylinder('#c8a671', 1.68 + .49 * i, 1.68, counter.z - .22, .04, .09, .04);
+    }
+    for (const item of [longTable, smallTable, sideTable]) {
+      table(item, 1.06, inn ? '#99704d' : wood);
+      for (const [dx, dz] of [[-.31, .12], [.39, -.19]]) {
+        cylinder(inn ? '#a4694e' : '#9b805a', item.x + dx, 1.25, item.z + dz, .106, .21, .106);
+        cylinder('#544237', item.x + dx, 1.36, item.z + dz, .084, .024, .084);
+      }
+      lamp(item.x - .16, item.z - .32, 1.16);
+    }
+    block('#77624e', hearth.x, 1.07, hearth.z, 2.49, 2.11, 1.2);
+    block('#9d8365', hearth.x, 2.12, hearth.z, 2.72, .19, 1.31);
+    block('#9a8062', hearth.x, 3.24, hearth.z - .25, 1.55, 2.15, .67);
+    block('#372c27', hearth.x, .82, hearth.z + .62, 1.69, 1.26, .09);
+    for (let i = -2; i <= 2; i++) {
+      gem('#ac5342', hearth.x + i * .29, .27 + .02 * i, hearth.z + .723, .32, .24, .19);
+      gem(i % 2 ? '#d79b56' : '#e2ad62', hearth.x + i * .25, .52 + .092 * (i % 3), hearth.z + .74, .16, .34, .105, i * .4, i * .12);
+    }
+    for (const dx of [-.61, .19, .70]) {
+      cylinder('#9e744d', stock.x + dx, .57, stock.z, .36, 1.1, .36);
+      for (const y of [.23, .88]) cylinder('#5f5146', stock.x + dx, y, stock.z, .378, .09, .378);
+    }
+    if (inn) {
+      plant(-5.82, -4.79, 1.66);
+      plant(5.64, 4.85, 1.18);
+      for (let i = 0; i < 5; i++) {
+        gem('#7f8959', -1.65 + .41 * i, 3.95 - .08 * i, -6.23, .35, .32, .10);
+        gem('#6d5260', -1.65 + .41 * i, 3.72 - .08 * i, -6.18, .14, .21, .105);
+      }
+    } else {
+      print(4.67, 3.27, 1.95, 1.34);
+      chart(-1.25, -6.25, 2.62, 1.07);
+      block('#583e36', -1.45, 3.31, -6.26, .71, .18, .11, 0, .3);
+    }
   } else {
     windowAt(0, 3, 2.55, 1.75);
     shelf(items[0]); shelf(items[1]);

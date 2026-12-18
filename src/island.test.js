@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { coastPoint, doorstep, fort, groundHeight, hillTrail, nearby, pier, pierContains, places, shoreRadii, spawn, stalls, tavern, walkable, zones } from './island.js';
 import { interiorSpawn, roomExit, roomNearby, rooms, roomWalkable } from './rooms.js';
-import { hinterland, terrainHeight, trabocchi, traboccoPoint } from './island.js';
+import { destinations, directionsFromPiazza, fountain, hinterland, osteria, signpost, terrainHeight, trabocchi, traboccoPoint } from './island.js';
 import { netHeight } from './trabocchi.js';
 
 test('the player starts inland without an interaction prompt', () => {
@@ -11,7 +11,7 @@ test('the player starts inland without an interaction prompt', () => {
 });
 
 test('entrance prompts stay at the door and exiting returns to a walkable doorstep', () => {
-  for (const place of places) {
+  for (const place of destinations) {
     const position = doorstep(place);
     assert.equal(walkable(position.x, position.z), true);
     assert.equal(nearby(position.x, position.z), place);
@@ -20,7 +20,7 @@ test('entrance prompts stay at the door and exiting returns to a walkable doorst
 });
 
 test('the interior of every landmark has a reachable exit and all its furniture interactions', () => {
-  for (const place of places) {
+  for (const place of destinations) {
     const room = rooms[place.id];
     assert.equal(roomWalkable(room, interiorSpawn.x, interiorSpawn.z), true, place.id);
     assert.equal(roomNearby(room, interiorSpawn.x, interiorSpawn.z), undefined, place.id);
@@ -38,6 +38,21 @@ test('the interior of every landmark has a reachable exit and all its furniture 
     for (const target of [...room.stops, roomExit]) assert.ok(reached.has(target), `${place.id}: ${target.label}`);
     for (const item of room.furniture) assert.equal(roomWalkable(room, item.x, item.z), false, place.id);
   }
+});
+
+test('the piazza signpost points toward actual destinations and keeps a clear walking route', () => {
+  assert.equal(walkable(signpost.x, signpost.z), false);
+  assert.equal(walkable(fountain.x, fountain.z), false);
+  assert.equal(walkable(signpost.x, signpost.z + 1), true);
+  for (const place of [...places, osteria, tavern]) {
+    const point = doorstep(place);
+    const board = directionsFromPiazza.find(({ target }) => target.x === point.x && target.z === point.z);
+    assert.ok(board, place.name);
+    const length = Math.hypot(point.x - signpost.x, point.z - signpost.z);
+    assert.ok(Math.abs(signpost.x + Math.sin(board.angle) * length - point.x) < .001);
+    assert.ok(Math.abs(signpost.z + Math.cos(board.angle) * length - point.z) < .001);
+  }
+  for (const pub of [osteria, tavern]) assert.equal(rooms[pub.id].stops[0].section, 'contatti');
 });
 
 test('the shore keeps the player out of the sea at every angle', () => {

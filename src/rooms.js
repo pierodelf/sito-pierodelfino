@@ -3,6 +3,13 @@ export const roomExit = { x: 0, z: 6.55, y: 3.25, kind: 'exit', label: 'Esci dal
 
 const read = (label, x, z, y, project) => ({ kind: 'read', label, x, z, y, project });
 const solid = (x, z, width, depth, cameraHeight = 1.23) => ({ x, z, width, depth, cameraHeight });
+const publicHouse = (wall, trim, floor, label) => ({
+  wall, trim, floor,
+  stops: [{ ...read(label, 3.4, -2.97, 2.35), section: 'contatti' }],
+  furniture: [solid(3.4, -3.02, 4, 1.38, 1.65), solid(-3.25, .64, 2.47, 1.5),
+    solid(-3.25, -2.62, 2.07, 1.23), solid(-3.55, -5.72, 2.7, 1.29, 4.3),
+    solid(4.95, -5.37, 2.12, 1.31, 1.75), solid(4.45, 1.45, 1.98, 1.27)],
+});
 
 export const rooms = {
   servizi: {
@@ -35,6 +42,8 @@ export const rooms = {
     stops: [read('Sfoglia gli articoli', -4.15, -4.95, 3.85), read('Sfoglia gli articoli', 4.15, -4.95, 3.85), read('Sfoglia gli articoli', 0, -1.3, 1.75)],
     furniture: [solid(-4.15, -4.95, 2.65, .7, 3.52), solid(4.15, -4.95, 2.65, .7, 3.52), solid(0, -1.3, 2.8, 1.3, 1.91)],
   },
+  osteria: publicHouse('#d5bd91', '#6b8058', '#ac845e', 'Cerchi il capitano? Vedi i contatti'),
+  taverna: publicHouse('#ab896d', '#6a4c44', '#896c54', 'Messaggi al capitano: Contatti'),
 };
 
 export function roomWalkable(layout, x, z) {

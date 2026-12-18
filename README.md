@@ -21,6 +21,8 @@ Il borgo è un porto mediterraneo immaginario all’epoca dei pirati. A sud trov
 
 Il mercato si allarga con nuove merci, una chiromante, un suonatore, un giocoliere e un’asta. Dalla spiaggia a est o dall’uliveto a ovest, segui la costa fino alle passerelle dei due trabocchi, ispirati a quelli abruzzesi. Verso nord trovi la cala del relitto e la torre in rovina; a nord-est, il vigneto terrazzato e il mulino.
 
+Al centro della piazza, le frecce del palo segnaletico indicano edifici e luoghi da esplorare. L’osteria con pergola è a sud-ovest della piazza; la taverna dei marinai è a ovest del mercato. In entrambe si può entrare dalla porta.
+
 | Tappa | Contenuto |
 | --- | --- |
 | Officina del maestro d’ascia | Servizi per il web |

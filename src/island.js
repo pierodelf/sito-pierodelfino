@@ -24,7 +24,13 @@ export const stalls = [
   { x: -11.6, z: 12.9, color: '#82576a', stock: 'carte', cry: 'Tappeti e carte nautiche! Chi cerca un tesoro?' },
   { x: 11.6, z: 12.9, color: '#647d70', stock: 'cambusa', cry: 'Pesce sotto sale, sciabole da parata e un pappagallo chiacchierone!' },
 ];
-export const tavern = { x: -13.55, z: 17.6, width: 5.05, depth: 3.72 };
+export const tavern = { id: 'taverna', name: 'Taverna', room: 'La taverna', symbol: 'Ta', x: -13.55, z: 17.6, width: 5.05, depth: 3.72, height: 3.8 };
+export const osteria = { id: 'osteria', name: 'Osteria', room: 'L’osteria', symbol: 'O', x: -24.4, z: 10.4, width: 5.65, depth: 3.9, height: 3.65 };
+export const destinations = [...places, tavern, osteria];
+export const signpost = { x: -20, z: 4, width: .32, depth: .32, height: 4.48 };
+export const fountain = { x: -23.25, z: 5.65, width: 2.8, depth: 2.8, height: 1.3 };
+export const tavernTable = { x: -16.8, z: 21.08, width: 1.65, depth: .86, height: .94 };
+export const osteriaTables = [-1.83, 1.83].map(dx => ({ x: osteria.x + dx, z: osteria.z + 3.26, width: 1.25, depth: 1.26, height: .92 }));
 export const fort = { x: 15, z: 23, width: 3.65, depth: 3.65 };
 export const marketActs = {
   tent: { x: 17.8, z: 17.1, width: 3.7, depth: 3.1, height: 3.75 },
@@ -67,7 +73,7 @@ export const zones = [
   { name: 'Porto e mercato', symbol: 'P', x: 0, z: 31, height: 3.6 },
   { name: 'Mercato delle spezie', symbol: 'M', x: 0, z: 23, height: 2.6 },
   { name: 'Spiaggia', symbol: 'S', x: 25, z: 13, height: 3.3 },
-  { name: 'Piazza', symbol: '✦', x: -20, z: 4, height: 3.7 },
+  { name: 'Piazza', symbol: '✦', x: -20, z: 5, height: 4.65 },
   { name: 'Belvedere', symbol: '△', x: -23, z: -15, height: 2.1 },
   { name: 'Uliveto', symbol: 'U', ...hinterland.olives, height: 2.3 },
   { name: 'Vigneto e mulino', symbol: 'V', ...hinterland.vineyard, height: 2.3 },
@@ -75,13 +81,19 @@ export const zones = [
   { name: 'Cantiere navale', symbol: 'N', x: hinterland.yard.x, z: hinterland.yard.z + 3, height: 2.4 },
   ...trabocchi.map(site => ({ name: site.name, symbol: 'T', ...traboccoPoint(site, -2.12, site.length + 1.5), height: 2.7 })),
 ];
+export const directionsFromPiazza = [
+  ...places.map(place => ({ label: place.room, target: doorstep(place) })),
+  ...zones.filter(({ symbol }) => ['P', 'S', '△', 'T'].includes(symbol)).map(zone => ({ label: zone.name, target: zone })),
+  ...[osteria, tavern].map(place => ({ label: place.name, target: doorstep(place) })),
+].map(({ label, target }) => ({ label, target, angle: Math.atan2(target.x - signpost.x, target.z - signpost.z) }));
+export const villageObstacles = [signpost, fountain, tavernTable, ...osteriaTables];
 export const hillTrail = [[-20, 2], [-25, -3], [-28, -8], [-26.5, -12.5], [-23, -15]];
 export const chapel = { x: -20, z: -.85, width: 6.7, depth: 4.2 };
 const landObstacles = [
-  ...places,
+  ...destinations,
+  ...villageObstacles,
   chapel,
   ...stalls.map(({ x, z }) => ({ x, z, width: 3.14, depth: 1.26 })),
-  tavern,
   fort,
   marketActs.tent,
   hinterland.windmill,
@@ -137,7 +149,7 @@ export function doorstep(place) {
 }
 
 export function nearby(x, z) {
-  return places.find(place => {
+  return destinations.find(place => {
     const door = doorstep(place);
     return Math.hypot(door.x - x, door.z - z) < 2.25;
   });

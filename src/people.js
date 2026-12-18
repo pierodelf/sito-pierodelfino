@@ -2,7 +2,7 @@ import {
   BoxGeometry, Color, CylinderGeometry, Group, IcosahedronGeometry, InstancedMesh, Matrix4, MeshLambertMaterial,
   Object3D, Quaternion, SphereGeometry, Vector3,
 } from 'three';
-import { groundHeight, marketActs, stalls, trabocchi, traboccoPoint } from './island.js';
+import { groundHeight, marketActs, stalls, tavernTable, trabocchi, traboccoPoint } from './island.js';
 
 const tau = Math.PI * 2;
 const skinShades = ['#cd9879', '#b47d56', '#a06d51', '#dfad89', '#84543e', '#bb876f', '#e0ba96'];
@@ -250,19 +250,27 @@ const cast = [
   { action: 'carry', x: -2.3, z: 21.4, dx: .4, dz: 3.75, shirt: '#90705c', pants: '#555858', hat: 'cap', cargo: 'barrel' },
   { action: 'chase', x: .5, z: 21.65, shirt: '#a07151', pants: '#65504a', hat: 'cap', chase: 0 },
   { action: 'chase', x: .5, z: 21.65, shirt: '#577075', pants: '#645346', hat: 'guard', chase: -.43 },
-  { action: 'drink', x: -12.85, z: 20.23, yaw: .72, shirt: '#aa684e', pants: '#635c4d', hat: 'tricorn' },
+  { action: 'stagger', x: -10.1, z: 20.5, yaw: .5, shirt: '#aa684e', pants: '#635c4d', hat: 'tricorn',
+    hint: 'Hic! È il selciato che ondeggia, mica io.' },
   { action: 'drink', x: -14.55, z: 20.32, yaw: -.28, shirt: '#777650', pants: '#684d42', hat: 'cap' },
-  { action: 'brawl', x: -13.61, z: 22.22, yaw: 1.2, shirt: '#916447', pants: '#817258', hat: 'cap' },
-  { action: 'brawl', x: -12.48, z: 22.56, yaw: -1.83, shirt: '#667b76', pants: '#655245', hat: 'tricorn' },
+  { action: 'sleep', x: -10.98, z: 21.38, yaw: .03, shirt: '#776966', pants: '#6d6455', hat: 'cap' },
+  { action: 'sing', x: tavernTable.x, z: tavernTable.z, rise: tavernTable.height,
+    yaw: .45, shirt: '#8e514d', pants: '#5d6559', hat: 'tricorn', hint: 'Su, cantate anche voi! Il mare ci sente!' },
+  { action: 'argue', x: -13.34, z: 22.65, yaw: 1.21, shirt: '#916447', pants: '#817258', hat: 'cap',
+    hint: 'Hai promesso un giro a tutta la ciurma!' },
+  { action: 'argue', x: -11.92, z: 23.13, yaw: -1.89, shirt: '#667b76', pants: '#655245', hat: 'tricorn',
+    hint: 'Una storia di mare sì, un giro non ricordo!' },
 ];
 
-export function makeVillagers(scene) {
-  const batch = crowdBatch(cast.length * 45);
+export function makeVillagers(scene, indoorCast) {
+  const people = indoorCast ?? cast;
+  const floorAt = indoorCast ? () => 0 : groundHeight;
+  const batch = crowdBatch(people.length * 45);
   const actor = new Object3D();
   const props = new Matrix4();
   const screen = new Vector3();
   scene.add(batch.group);
-  const villagers = cast.map((person, i) => {
+  const villagers = people.map((person, i) => {
     const age = person.action === 'kid' ? 'child' : i % 6 === 2 ? 'older' : 'adult';
     return {
       ...person, phase: i * 1.37, scale: person.scale ?? (.91 + .036 * (i % 5)),
@@ -279,13 +287,21 @@ export function makeVillagers(scene) {
     };
   });
 
+  function wander(time, p) {
+    const angle = time * .61 + p.phase;
+    const x = p.x + Math.sin(angle) * .62 + Math.sin(time * 3.4 + p.phase) * .13;
+    const z = p.z + Math.cos(angle) * 1.08;
+    const yaw = Math.atan2(Math.cos(angle) * .62, -Math.sin(angle) * 1.08) + Math.sin(time * 2.5 + p.phase) * .23;
+    return { x, z, yaw };
+  }
+
   function paint(time, camera, rowboat, playing, player, animated) {
     batch.begin();
     camera.updateMatrixWorld();
     for (const p of villagers) {
       const t = time + p.phase;
       let x = p.x, z = p.z, yaw = p.yaw ?? 0;
-      let pitch = 0;
+      let pitch = 0, roll = 0;
       const wave = Math.sin(t * 2.8);
       let pose = { hip: .92 + wave * .009, lean: wave * .015 };
       if (p.dx) {
@@ -302,7 +318,12 @@ export function makeVillagers(scene) {
         yaw = Math.atan2(Math.cos(a) * 2.68, -Math.sin(a) * 3.91);
         pose = { walk: Math.sin(a * 9) * .94, hip: .94 + Math.abs(Math.sin(a * 9)) * .043, lean: .112 };
       }
-      let y = groundHeight(x, z) + .022 + (p.rise ?? 0);
+      if (p.action === 'stagger') {
+        ({ x, z, yaw } = wander(time, p));
+        pose = { hip: .9 + wave * .045, walk: Math.sin(t * 5.4) * .62, lean: .12 };
+        roll = Math.sin(t * 3.2) * .16;
+      }
+      let y = floorAt(x, z) + .022 + (p.rise ?? 0);
       const distance = camera.position.distanceToSquared(actor.position.set(x, y, z));
       if (playing && distance > 58 ** 2) continue;
       if (p.action === 'fish') {
@@ -323,10 +344,14 @@ export function makeVillagers(scene) {
         const call = Math.max(0, Math.sin(t * 1.4));
         pose.hands = [[-.2, 1.12, .54], [.19 + wave * .13, 1.24 + call * .29, .55 - call * .23]];
         pose.speech = call * Math.abs(Math.sin(t * 12));
-      } else if (p.action === 'chat' || p.action === 'haggle') {
+      } else if (p.action === 'chat' || p.action === 'haggle' || p.action === 'argue') {
         pose.elbows = [[-.29, 1.15, .06], [.32, 1.18, .18]];
         pose.hands = [[-.28, .95, .14], [.30 + wave * .11, 1.14 + wave * .16, p.action === 'haggle' ? .52 : .38]];
         pose.speech = Math.max(0, Math.sin(t * 2.2)) * Math.abs(Math.sin(t * 13));
+        if (p.action === 'argue') {
+          pose.hands[1][1] += .22;
+          pose.lean = .15 + wave * .055;
+        }
       } else if (p.action === 'winch') {
         const angle = time * .49 + p.netPhase;
         pose.lean = .065;
@@ -339,13 +364,18 @@ export function makeVillagers(scene) {
       } else if (p.action === 'juggle') {
         pose.elbows = [[-.35, 1.12, .13], [.35, 1.12, .13]];
         pose.hands = [[-.33, 1.14 + wave * .17, .42], [.33, 1.14 - wave * .17, .42]];
-      } else if (p.action === 'drink') {
+      } else if (p.action === 'drink' || p.action === 'stagger') {
         pose.elbows = [[-.29, 1.15, .06], [.31, 1.16, .21]];
         pose.hands = [[-.28, .95, .14], [.19, 1.29 + Math.max(0, wave) * .29, .29]];
-      } else if (p.action === 'brawl') {
-        pose.lean = .07 + wave * .09;
-        pose.elbows = [[-.28, 1.25, .16], [.3, 1.23, .19]];
-        pose.hands = [[-.24, 1.43, .32 + Math.max(0, -wave) * .32], [.23, 1.38, .34 + Math.max(0, wave) * .32]];
+      } else if (p.action === 'sleep') {
+        pose = { hip: .26, knees: .49, feet: .55, lean: -.06, ankles: .064,
+          hands: [[-.27, .44, .37], [.24, .45, .39]], elbows: [[-.32, .59, .07], [.3, .61, .1]] };
+        roll = -.19 + wave * .012;
+      } else if (p.action === 'sing') {
+        pose.elbows = [[-.41, 1.35, .12], [.42, 1.35, .14]];
+        pose.hands = [[-.59, 1.49 + .22 * wave, .23], [.63, 1.45 - .21 * wave, .25]];
+        pose.speech = Math.abs(Math.sin(t * 5));
+        roll = .09 * wave;
       } else if (p.action === 'sun') {
         y = .137;
         pitch = -Math.PI / 2;
@@ -365,7 +395,7 @@ export function makeVillagers(scene) {
       screen.set(x, y + .98, z).project(camera);
       if (playing && (screen.z > 1 || Math.abs(screen.x) > 1.5 || Math.abs(screen.y) > 1.65)) continue;
       const detail = playing && distance < 17 ** 2;
-      if (detail && animated && p.action !== 'sun' && p.action !== 'row') {
+      if (detail && animated && !['sun', 'row', 'sleep', 'argue'].includes(p.action)) {
         const dx = player.x - x, dz = player.z - z;
         const angle = Math.atan2(dx, dz) - yaw;
         const toward = Math.atan2(Math.sin(angle), Math.cos(angle));
@@ -377,9 +407,9 @@ export function makeVillagers(scene) {
       }
       pose.turn = p.turn;
       pose.breath = Math.sin(t * 2.1);
-      pose.blink = t % 4.7 < .11;
+      pose.blink = p.action === 'sleep' || t % 4.7 < .11;
       actor.position.set(x, y, z);
-      actor.rotation.set(pitch * Math.cos(yaw), yaw, pitch * -Math.sin(yaw));
+      actor.rotation.set(pitch * Math.cos(yaw), yaw, pitch * -Math.sin(yaw) + roll);
       actor.scale.set(p.scale * p.build, p.scale, p.scale * (.7 + p.build * .3));
       actor.updateMatrix();
       skeleton(batch, actor.matrix, p.palette, pose, detail, p.style);
@@ -414,8 +444,13 @@ export function makeVillagers(scene) {
           const x = (i % 2 ? -1 : 1) * (.35 - .7 * a);
           prop(1, ['#ad5d44', '#d5ae57', '#638976'][i], x, 1.24 + 3.3 * a * (1 - a), .47 + .14 * (i % 2), .075, .075, .075);
         }
-      } else if (p.action === 'drink') {
-        prop(2, '#ad8357', pose.hands[1][0] - .055, pose.hands[1][1] + .074, .32, .081, .154, .08);
+      } else if (p.action === 'stagger') {
+        const [x, y, z] = pose.hands[1];
+        prop(2, '#456355', x, y + .028, z + .058, .068, .189, .068);
+        prop(2, '#567367', x, y + .145, z + .058, .036, .085, .036);
+      } else if (p.action === 'drink' || p.action === 'sing') {
+        const [x, y, z] = pose.hands[1];
+        prop(2, '#ad8357', x - .055, y + .074, z + .03, .081, .154, .08);
       } else if (p.action === 'pull') {
         link('#ac9264', pose.hands[1], [.3, -.05, 2.8], .032);
       } else if (p.action === 'row') {
@@ -430,7 +465,7 @@ export function makeVillagers(scene) {
         batch.part(props, 1, '#e6aa63', 0, 0, 0, .157, .157, .157);
       }
     }
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; !indoorCast && i < 4; i++) {
       const t = time * (i === 3 ? .75 : 1.54) + i * 2.17;
       const x = (i < 2 ? -2.3 : 4.1) + Math.sin(t) * 1.22;
       const z = 19.1 + i * 1.76 + Math.cos(t) * 1.16;
@@ -458,15 +493,19 @@ export function makeVillagers(scene) {
     batch.commit();
   }
 
-  function hint(x, z) {
+  function hint(x, z, time = 0) {
     let distance = 3.85;
     let person;
     for (const p of villagers) {
       if (!p.hint) continue;
-      const d = Math.hypot(p.x - x, p.z - z);
-      if (d < distance) { distance = d; person = p; }
+      const spot = p.action === 'stagger' ? wander(time, p) : p;
+      const d = Math.hypot(spot.x - x, spot.z - z);
+      if (d < distance) {
+        distance = d;
+        person = { x: spot.x, y: floorAt(spot.x, spot.z) + 2.15 * p.scale + (p.rise ?? 0), z: spot.z, text: p.hint };
+      }
     }
-    return person && { x: person.x, y: groundHeight(person.x, person.z) + 2.15 * person.scale + (person.rise ?? 0), z: person.z, text: person.hint };
+    return person;
   }
   return { paint, hint };
 }

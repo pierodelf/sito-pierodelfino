@@ -7,10 +7,11 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { cameraArm, cameraBox, clampZoom, defaultZoom, zoomRange } from './camera.js';
 import { makeHarbor } from './harbor.js';
 import { makeInterior } from './interior.js';
-import { chapel, coastPoint, doorstep, fort, groundHeight, hinterland, marketActs, nearby, places, spawn, stalls, tavern, terrainHeight, walkable, zones } from './island.js';
+import { chapel, coastPoint, destinations, doorstep, fort, groundHeight, hinterland, marketActs, nearby, places, spawn, stalls, terrainHeight, villageObstacles, walkable, zones } from './island.js';
 import { makeWindmill, sculptHinterland } from './hinterland.js';
 import { makePlayer, makeVillagers } from './people.js';
 import { interiorSpawn, roomNearby, rooms, roomWalkable } from './rooms.js';
+import { makeSigns } from './signs.js';
 import { makeTrabocchi, sculptTrabocchi } from './trabocchi.js';
 import { sculptZones } from './zones.js';
 
@@ -333,16 +334,18 @@ export function createWorld(canvas, container, onFrame, reducedMotion) {
   player.rotation.y = Math.PI;
   makeLandscape(scene);
   sculpt(scene);
+  makeSigns(scene);
   const harbor = makeHarbor(scene);
   const fishing = makeTrabocchi(scene);
   const windmill = makeWindmill(scene);
   const villagers = makeVillagers(scene);
   let rowboat = harbor(0);
-  const outdoorTargets = [...places, ...zones];
+  const outdoorTargets = [...destinations, ...zones];
   const interiors = new Map();
+  const patrons = new Map();
   const zooms = new Map();
   const exteriorArm = cameraArm([
-    ...places, { ...chapel, height: 5.3 }, { ...fort, height: 5.1 }, { ...tavern, height: 3.8 }, marketActs.tent,
+    ...destinations, ...villageObstacles, { ...chapel, height: 5.3 }, { ...fort, height: 5.1 }, marketActs.tent,
     hinterland.windmill, hinterland.ship, { ...hinterland.ruins, bottom: terrainHeight(hinterland.ruins.x, hinterland.ruins.z) },
     ...stalls.map(stall => ({ ...stall, width: 3.7, depth: 2.05, bottom: 2.35, height: .32 })),
     ...stalls.map(stall => ({ ...stall, width: 3.15, depth: 1.3, height: 1.28 })),
@@ -421,11 +424,13 @@ export function createWorld(canvas, container, onFrame, reducedMotion) {
       fishing(ambientTime);
       windmill(ambientTime);
       villagers.paint(ambientTime, camera, rowboat, playing, player.position, animated());
+    } else {
+      patrons.get(room.id)?.paint(ambientTime, camera, null, true, player.position, animated());
     }
     renderer.render(activeScene, camera);
     if (!updateLabels) return;
     const targets = room ? rooms[room.id].stops : outdoorTargets;
-    const person = !room && playing && villagers.hint(x, z);
+    const person = playing && (room ? patrons.get(room.id) : villagers)?.hint(x, z, ambientTime);
     const speech = person && { ...project(person.x, person.y, person.z, .63), text: person.text };
     onFrame({ x, z, yaw, room, speech, target: room ? roomNearby(rooms[room.id], x, z) : playing ? nearby(x, z) : undefined, projections: targets.map((p, i) => {
       const portraitRoom = room && camera.aspect < .85;
@@ -480,7 +485,7 @@ export function createWorld(canvas, container, onFrame, reducedMotion) {
       gait += delta * 10.5;
     }
     const ambientOn = animated();
-    if (ambientOn && !room) ambientTime += delta;
+    if (ambientOn && (!room || patrons.has(room.id))) ambientTime += delta;
     const repaintAmbient = ambientOn && (moving || time - ambientFrame >= 32);
     const settling = !moving && stepped;
     stepped = moving;
@@ -492,7 +497,7 @@ export function createWorld(canvas, container, onFrame, reducedMotion) {
       if (!room) rowboat = harbor(ambientTime);
       ambientFrame = time;
     }
-    if (moving || settling || repaintAmbient || zooming) draw(moving || settling || zooming);
+    if (moving || settling || repaintAmbient || zooming) draw(moving || settling || zooming || repaintAmbient);
     requestFrame();
     if (!frame) previous = 0;
   }
@@ -547,9 +552,19 @@ export function createWorld(canvas, container, onFrame, reducedMotion) {
       const position = doorstep(place);
       outside = { ...position, rotation: player.rotation.y, yaw, lift };
       if (!interiors.has(place.id)) {
-        interiors.set(place.id, makeInterior(place.id, () => {
+        const interior = makeInterior(place.id, () => {
           if (room?.id === place.id && !document.hidden) draw(false);
-        }));
+        });
+        interiors.set(place.id, interior);
+        if (place.id === 'osteria' || place.id === 'taverna') {
+          const inn = place.id === 'osteria';
+          patrons.set(place.id, makeVillagers(interior, [
+            { action: 'sell', x: 3.3, z: -4.16, yaw: .03, shirt: inn ? '#70825e' : '#966450', pants: '#65554a', hat: 'apron',
+              hint: inn ? 'Accomodati vicino al fuoco, viandante.' : 'Accomodati, marinaio. Hai una storia da raccontare?' },
+            { action: 'drink', x: -3.58, z: 1.75, yaw: Math.PI, shirt: '#a27754', pants: '#596459', hat: 'cap' },
+            { action: 'chat', x: -2.3, z: -1.85, yaw: .47, shirt: inn ? '#a75d51' : '#5f7e76', pants: '#726056', hat: inn ? 'cap' : 'tricorn' },
+          ]));
+        }
         interiorArms.set(place.id, cameraArm([
           { x: 0, z: -6.7, width: 14, depth: .38, height: 5.1 },
           ...rooms[place.id].furniture.map(item => ({ ...item, height: item.cameraHeight })),

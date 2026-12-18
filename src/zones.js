@@ -1,4 +1,4 @@
-import { fort, hillTrail, marketActs, pier, stalls, tavern, terrainHeight, zones } from './island.js';
+import { fort, fountain, hillTrail, marketActs, osteria, osteriaTables, pier, signpost, stalls, tavern, tavernTable, terrainHeight, zones } from './island.js';
 
 export function sculptZones({ block, beam, slab, column, gem, cone, roof, arch, ring, path, crate, lantern, awning }) {
   const cream = '#eddbb0';
@@ -14,6 +14,12 @@ export function sculptZones({ block, beam, slab, column, gem, cone, roof, arch, 
     column('#a07a50', x, y + .38 * scale, z, .37 * scale, .43 * scale, .37 * scale);
     for (const dy of [.17, .57]) column('#55534c', x, y + dy * scale, z, .376 * scale, .066 * scale, .376 * scale);
     column('#b78d5f', x, y + .733 * scale, z, .308 * scale, .03 * scale, .308 * scale);
+  }
+  function outdoorTable({ x, z, width, depth, height }) {
+    block('#a47750', x, height - .065, z, width, .13, depth);
+    for (const a of [-1, 1]) for (const b of [-1, 1]) {
+      block(wood, x + a * (width / 2 - .12), height / 2, z + b * (depth / 2 - .12), .12, height, .12);
+    }
   }
   path(0, 16.1, 0, 27.5, 3);
   block('#ad9775', 0, -.019, 23.35, 25.1, .115, 9.55);
@@ -150,12 +156,47 @@ export function sculptZones({ block, beam, slab, column, gem, cone, roof, arch, 
     block(wood, x, 2.56, front + .06, width, .22, .23);
     block('#4f483c', x, 1.04, front + .08, 1.29, 1.97, .22);
     awning(x, 2.31, front + .08, 4.55, 1.1, ['#815146', '#ccb389']);
-    block(wood, x + 1.42, 2.97, front + .53, 1.45, .39, .09);
-    ring('#d8b278', x + 1.42, 2.99, front + .59, .14, .14, .08);
-    block('#d8b278', x + 1.42, 2.87, front + .592, .048, .22, .026);
-    block('#d8b278', x + 1.42, 2.821, front + .593, .33, .048, .026);
     lantern(x - 1.37, 2.14, front + .34);
-    for (const dx of [-1.85, 1.83]) barrel(x + dx, front + .78, 0, .91);
+    lantern(x + 1.37, 2.14, front + .34);
+    for (const side of [-1, 1]) {
+      block(wood, x + side * 1.99, .51, front + .55, .94, .14, .41);
+      for (const dx of [-.31, .31]) block(stone, x + side * 1.99 + dx, .24, front + .55, .11, .48, .24);
+      beam(wood, [x + side * .85, 3.08, front + .28], [x + side * .85, 3.21, front + .27], .05);
+    }
+    barrel(x + 2.62, front + 1.44);
+    barrel(x - 2.42, front + .98, 0, 1.12);
+    outdoorTable(tavernTable);
+  }
+  {
+    const { x, z, width, depth } = osteria;
+    const front = z + depth / 2;
+    block('#b9ac87', x, .47, z, width, .94, depth);
+    block('#dfc7a0', x, 1.86, z, width, 2.3, depth);
+    roof('#ab7055', x, 3.04, z, width + .38, 1.16, depth * .66);
+    block('#3e4939', x, 1.02, front + .04, 1.29, 2.04, .09);
+    for (const side of [-1, 1]) {
+      block('#577057', x + side * 1.79, 1.66, front + .08, 1.05, .88, .14);
+      block('#e8d7af', x + side * 1.79, 1.21, front + .18, 1.12, .09, .26);
+      block(wood, x + side * 2.53, 1.23, front + 2.75, .16, 2.46, .16);
+      block(wood, x + side * 2.53, 2.41, front + 1.39, .19, .15, 2.84);
+      beam(wood, [x + side * .98, 3.12, front + .15], [x + side * .98, 3.3, front + .09], .052);
+      lantern(x + side * .92, 2.10, front + .16);
+      barrel(x + side * 2.87, front + .56);
+    }
+    slab('#ceb386', x, front + 1.62, 3.06, 2.23);
+    for (let i = 0; i < 9; i++) {
+      const px = x - 2.48 + i * .62;
+      block(wood, px, 2.46, front + 1.38, .089, .13, 2.91);
+      for (let j = 0; j < 4; j++) {
+        const pz = front + .45 + j * .67 + .12 * Math.sin(i * 4);
+        gem(['#63804e', '#849357', '#506c4b'][(i + j) % 3], px, 2.54 - .11 * (j === 3), pz, .46, .15, .45, i);
+        if (j === 3 && i % 2) gem('#6f5159', px, 2.27, pz, .12, .18, .11);
+      }
+    }
+    for (const table of osteriaTables) {
+      outdoorTable(table);
+      column('#a0654a', table.x - .22, 1.02, table.z, .09, .18, .09);
+    }
   }
   {
     const { x, z, width } = fort;
@@ -236,9 +277,11 @@ export function sculptZones({ block, beam, slab, column, gem, cone, roof, arch, 
   block(cream, tower, 5.52, cz - .57, 1.67, .24, 1.62);
   cone('#927059', tower, 5.94, cz - .57, 1.08, .73, 1.08);
   gem('#d2b86f', tower, 6.36, cz - .57, .113, .16, .113);
-  const fountain = [-20.04, 5.19];
+  block(wood, signpost.x, signpost.height / 2, signpost.z, .21, signpost.height, .22, -.18);
+  column(stone, signpost.x, .16, signpost.z, .33, .33, .33);
+  gem('#cfab71', signpost.x, signpost.height, signpost.z, .155, .16, .155, .2);
   for (const [color, y, radius, h] of [[stone, .16, 1.56, .3], ['#c8b797', .36, 1.4, .24], ['#72a8a0', .492, 1.22, .034], ['#d9c6a3', .69, .29, .48], ['#c6ae8a', .96, .71, .14], ['#8bb4aa', 1.041, .59, .028], ['#ddc8a2', 1.13, .16, .18]]) {
-    column(color, fountain[0], y, fountain[1], radius, h, radius);
+    column(color, fountain.x, y, fountain.z, radius, h, radius);
   }
   for (const side of [-1, 1]) {
     const x = -20.1 + side * 3.65;
