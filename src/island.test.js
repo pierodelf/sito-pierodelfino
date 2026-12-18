@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { coastPoint, doorstep, groundHeight, hillTrail, nearby, pier, pierContains, places, shoreRadii, spawn, walkable, zones } from './island.js';
+import { coastPoint, doorstep, fort, groundHeight, hillTrail, nearby, pier, pierContains, places, shoreRadii, spawn, stalls, tavern, walkable, zones } from './island.js';
 import { interiorSpawn, roomExit, roomNearby, rooms, roomWalkable } from './rooms.js';
 
 test('the player starts inland without an interaction prompt', () => {
@@ -59,10 +59,17 @@ test('the expanded island connects the village, beach, piazza, viewpoint and pie
   }
   for (const { x, z, name } of zones) assert.ok(visited.has(`${x},${z}`), name);
   assert.ok(visited.has(`0,${Math.floor(pier.end - .4)}`));
-  assert.equal(walkable(4, pier.end - .5), false);
+  assert.equal(walkable(pier.width / 2 + .5, pier.end - .5), false);
   assert.equal(walkable(0, pier.end + .5), false);
   assert.equal(groundHeight(0, pier.end - .5), pier.height);
   assert.ok(groundHeight(...hillTrail.at(-1)) > groundHeight(...hillTrail[0]) + 3);
+});
+
+test('market aisles and the widened quay remain open without walking through stalls or buildings', () => {
+  for (const { x, z } of [...stalls, tavern, fort]) assert.equal(walkable(x, z), false);
+  for (const { x, z } of stalls) assert.equal(walkable(x, z - 1.35), true);
+  for (const x of [-4, 0, 4]) assert.equal(walkable(x, 37), true);
+  for (let z = 18; z < pier.end - .4; z += .5) assert.equal(walkable(0, z), true);
 });
 
 test('each landmark has an accessible approach but blocks walking through its walls', () => {

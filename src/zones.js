@@ -1,4 +1,4 @@
-import { hillTrail, pier, terrainHeight, zones } from './island.js';
+import { fort, hillTrail, pier, stalls, tavern, terrainHeight, zones } from './island.js';
 
 export function sculptZones({ block, slab, column, gem, cone, roof, arch, ring, path, crate, lantern, awning }) {
   const cream = '#eddbb0';
@@ -9,35 +9,99 @@ export function sculptZones({ block, slab, column, gem, cone, roof, arch, ring, 
   const sand = '#eacb8f';
   const ivory = '#f2e2b9';
 
-  path(0, 20.1, 0, 30.1, 3);
-  path(0, 24.1, -7.45, 25.4, 2.6);
-  path(0, 24.1, 7.45, 25.4, 2.6);
-  slab(sand, 0, 28, 10.4, 3.75, 0, .031);
+  function barrel(x, z, y = 0, scale = 1) {
+    column(wood, x, y + .37 * scale, z, .345 * scale, .72 * scale, .345 * scale);
+    column('#a07a50', x, y + .38 * scale, z, .37 * scale, .43 * scale, .37 * scale);
+    for (const dy of [.17, .57]) column('#55534c', x, y + dy * scale, z, .376 * scale, .066 * scale, .376 * scale);
+    column('#b78d5f', x, y + .733 * scale, z, .308 * scale, .03 * scale, .308 * scale);
+  }
+  path(0, 16.1, 0, 27.5, 3);
+  block('#ad9775', 0, -.019, 23.35, 25.1, .115, 9.55);
+  for (let row = 0; row < 10; row++) for (let i = 0; i < 23; i++) {
+    const x = (i - 11) * 1.08 + (row % 2) * .43;
+    block(['#bda582', '#b19b7c', '#c4aa85', '#ab9475'][(i * 3 + row * 5) % 4], x, .043, 19.1 + row * .96, 1.02, .037, .89);
+  }
+  for (const side of [-1, 1]) for (let i = 0; i < 9; i++) {
+    block(stone, side * (5 + i * 1.09), -.19, 27.85 - i * .13, 1.05, .58, 1.2);
+    block('#c5aa83', side * (5 + i * 1.09), .092, 27.85 - i * .13, 1.05, .15, 1.24);
+  }
+  const edge = pier.width / 2 - .28;
   for (let i = 0; i < 34; i++) {
     const z = pier.start + (i + .5) * (pier.end - pier.start) / 34;
-    block(i % 5 ? '#ae8862' : '#987452', 0, pier.height - .065, z, pier.width, .13, .355);
+    block(i % 5 ? '#a77b51' : '#8f6745', 0, pier.height - .065, z, pier.width, .13, .355);
     if (i % 6 === 0) for (const side of [-1, 1]) {
-      block(wood, side * 3.15, .13, z, .22, 1.24, .22);
-      block(cream, side * 3.15, .69, z, .238, .07, .238);
+      block(wood, side * edge, .13, z, .27, 1.24, .28);
+      block(cream, side * edge, .69, z, .29, .07, .29);
     }
   }
-  for (const side of [-1, 1]) {
-    const x = side * 6;
-    const z = 26.1;
-    const color = side === -1 ? teal : red;
-    awning(x, 2.47, z - .73, 4.33, 1.66, [color, ivory]);
-    block(wood, x, .52, z, 3.87, 1.02, 1.14);
-    block('#d4ae7d', x, 1.04, z, 4.08, .14, 1.3);
-    block('#3e5c57', x, .71, z - .609, 2.35, .23, .045);
-    for (let i = 0; i < 7; i++) {
-      const px = x + (i - 3) * .47;
-      const pz = z + .12 * (i % 3 - 1);
-      gem(i > 4 ? '#c17558' : '#8ca9a6', px, 1.155, pz, .24, .07, .096, -.26);
-      gem('#b0bfaa', px - .22, 1.17, pz - .04, .105, .075, .042, .42);
+  for (const { x, z, color, stock } of stalls) {
+    awning(x, 2.51 + .13 * (stock === 'rum'), z - .94, 3.7, 2.05, [color, ivory]);
+    block(wood, x, .54, z, 3.05, 1, 1.13);
+    block('#d4ae7d', x, 1.08, z, 3.14, .14, 1.26);
+    block(color, x, .72, z - .585, 2.55, .23, .045);
+    for (let i = 0; i < 6; i++) {
+      const px = x + (i - 2.5) * .46;
+      const pz = z + .15 * (i % 3 - 1);
+      if (stock === 'pesce') {
+        gem(i % 3 ? '#8ca9a6' : red, px, 1.17, pz, .22, .073, .11, -.24);
+        gem('#b0bfaa', px - .18, 1.17, pz - .04, .085, .062, .07, .42);
+      } else if (stock === 'spezie' || stock === 'frutta') {
+        const hues = stock === 'spezie' ? ['#c78d3e', '#ad563e', '#88614d'] : ['#d39a49', '#a96241', '#827f48'];
+        column('#795a43', px, 1.19, pz, .21, .11, .21);
+        for (let n = 0; n < 4; n++) gem(hues[i % 3], px + Math.cos(n * 2.4) * .105, 1.27 + n * .016,
+          pz + Math.sin(n * 2.4) * .096, .116, .105, .113);
+      } else if (stock === 'stoffe') {
+        block([teal, red, '#c7a55e'][i % 3], px, 1.25, pz, .38, .18, .65, .13 * (i % 2));
+        block(ivory, px, 1.35, pz - .18, .38, .024, .049, .13 * (i % 2));
+      } else if (i % 2 === 0) barrel(px + .12, pz, 1.16, .61);
     }
-    crate(x - side * 1.78, z - .89); crate(x + side * 2.21, z + .77);
-    column('#bf9862', side * 3.56, .37, 28.3, .31, .74, .3);
-    lantern(side * 3.55, 1.28, 28.3);
+    crate(x + Math.sign(x) * 1.38, z + 1.22);
+    if (stock === 'rum') for (const dx of [-1, -.18, .65]) barrel(x + dx, z + 1.4);
+  }
+  for (const side of [-1, 1]) {
+    const x = side * 4.05, z = side < 0 ? 33.4 : 30.65;
+    block(stone, x, .28, z, .91, .44, .91);
+    block(wood, x, 2.31, z, .31, 4.4, .31);
+    block(wood, x + side * .98, 4.48, z, 2.43, .27, .26);
+    block(wood, x + side * .51, 3.76, z, .18, 1.65, .19, 0, -side * .71);
+    block('#8c775a', x + side * 2.03, 3.15, z, .055, 2.53, .055);
+    crate(x + side * 2.03, z, 1.79);
+    lantern(x, 2.87, z + .24);
+    barrel(x - side * .54, z + .78, pier.height);
+  }
+  {
+    const { x, z, width, depth } = tavern;
+    block(stone, x, .36, z, width, .71, depth);
+    block('#caa784', x, 1.76, z, width, 2.23, depth);
+    roof('#835344', x, 3.22, z, width + .36, .98, depth * .61);
+    const front = z + depth / 2;
+    for (const dx of [-2.36, -1.05, 1.05, 2.36]) block(wood, x + dx, 1.58, front + .04, .18, 2.64, .19);
+    block(wood, x, 2.56, front + .06, width, .22, .23);
+    block('#4f483c', x, 1.04, front + .08, 1.29, 1.97, .22);
+    awning(x, 2.31, front + .08, 4.55, 1.1, ['#815146', '#ccb389']);
+    block(wood, x + 1.42, 2.97, front + .53, 1.45, .39, .09);
+    ring('#d8b278', x + 1.42, 2.99, front + .59, .14, .14, .08);
+    block('#d8b278', x + 1.42, 2.87, front + .592, .048, .22, .026);
+    block('#d8b278', x + 1.42, 2.821, front + .593, .33, .048, .026);
+    lantern(x - 1.37, 2.14, front + .34);
+    for (const dx of [-1.85, 1.83]) barrel(x + dx, front + .78, 0, .91);
+  }
+  {
+    const { x, z, width } = fort;
+    block('#a48e73', x, 2.33, z, width, 4.66, width);
+    block(stone, x, 4.32, z, width + .23, .28, width + .23);
+    for (let side = 0; side < 4; side++) for (const d of [-1.53, -.49, .53, 1.53]) {
+      const a = side * Math.PI / 2;
+      block(stone, x + Math.cos(a) * d + Math.sin(a) * 1.64, 4.81, z - Math.sin(a) * d + Math.cos(a) * 1.64,
+        .55, .62, .56, a);
+    }
+    for (const dx of [-.9, .9]) block('#555045', x + dx, 3.41, z + width / 2 + .018, .18, .67, .046);
+    block(wood, x, .95, z + width / 2 + .04, .77, 1.88, .14);
+    lantern(x + .67, 2.24, z + width / 2 + .25);
+    for (const dx of [-.88, .88]) {
+      block(wood, x + dx, 4.75, z + .78, .56, .51, .87);
+      block('#494642', x + dx, 5.11, z + 1.04, .37, .35, 1.52);
+    }
   }
   for (const [x, z, a] of [[-4.2, 29.1, -.08], [4.75, 28.85, .21]]) {
     for (let i = 0; i < 6; i++) {
@@ -46,11 +110,17 @@ export function sculptZones({ block, slab, column, gem, cone, roof, arch, ring, 
     }
     for (let i = 0; i < 5; i++) gem(i % 2 ? '#daba7f' : '#bb7053', x + (i - 2) * .28, .1, z, .105, .15, .1);
   }
-  const ropes = [[-3.05, 34.65, -4.82, 35.4], [3.06, 36.1, 4.9, 37.85], [3.05, 34.55, 6.54, 34.6]];
-  for (const [ax, az, bx, bz] of ropes) {
-    block('#a88d62', (ax + bx) / 2, .34, (az + bz) / 2, .036, .036, Math.hypot(bx - ax, bz - az), Math.atan2(bx - ax, bz - az));
-    ring(cream, ax, .42, az, .18, .18, .17);
+  for (const side of [-1, 1]) for (const z of [29.6, 39.05]) {
+    column(wood, side * edge, .37, z, .14, .47, .14);
+    ring(cream, side * edge, .51, z, .16, .16, .15);
   }
+  column(wood, -14.75, .19, 26.7, .15, .38, .15);
+  const anchorX = 3.11;
+  const anchorZ = 27.43;
+  ring('#55534b', anchorX, .85, anchorZ, .25, .25, .3);
+  block('#55534b', anchorX, .44, anchorZ, .105, .72, .11);
+  block('#55534b', anchorX, .57, anchorZ, .65, .11, .11);
+  for (const side of [-1, 1]) block('#55534b', anchorX + side * .21, .18, anchorZ, .43, .13, .12, 0, side * .49);
   for (const [x, z] of [[-2.22, 32.6], [2.38, 30.55], [-2.4, 35.55]]) {
     crate(x, z, pier.height + .24);
   }
@@ -117,7 +187,7 @@ export function sculptZones({ block, slab, column, gem, cone, roof, arch, ring, 
       slab('#d5bb83', x, z, .97, .66, Math.atan2(bx - ax, bz - az), terrainHeight(x, z) + .145);
     }
   }
-  const lookout = zones[3];
+  const lookout = zones.find(zone => zone.symbol === '△');
   const top = terrainHeight(lookout.x, lookout.z);
   slab('#cabb8a', lookout.x, lookout.z, 2.43, 1.9, -.24, top + .07);
   for (let i = 0; i < 7; i++) {

@@ -11,7 +11,6 @@ const ball = new IcosahedronGeometry(1);
 const wood = '#704d3d';
 const cream = '#f3dfb6';
 const brass = '#c69755';
-const dark = '#394848';
 const bookColors = ['#96584c', '#d7ac68', '#5e7778', '#a5816f', '#82916d'];
 
 export function makeInterior(id, redraw) {
@@ -57,6 +56,10 @@ export function makeInterior(id, redraw) {
   block(wall, 0, 2.55, -6.7, 14, 5.1, .38);
   block(trim, 0, .18, -6.44, 13.6, .32, .13);
   block(wood, 0, 4.85, -6.4, 13.7, .28, .28);
+  for (const y of [.39, .76, 1.14]) for (let i = 0; i < 15; i++) {
+    const x = -6.33 + i * .86 + (y === .76 ? .3 : 0);
+    block(i % 4 === 0 ? '#b49a77' : '#c4ae88', x, y, -6.473, .81, .32, .09);
+  }
   for (const x of [-6.48, -3.4, 0, 3.4, 6.48]) {
     block(wood, x, 4.86, -5.43, .2, .2, 2.25);
   }
@@ -106,13 +109,14 @@ export function makeInterior(id, redraw) {
       gem(i % 2 ? '#638767' : '#829160', x + Math.cos(angle) * height * .29, height * .68, z + Math.sin(angle) * height * .29, height * .22, height * .42, height * .17, angle, .36);
     }
   }
-  function screen(x, z, y = 1.18, w = 1.55) {
-    block(dark, x, y + .08, z, .55, .08, .44);
-    block(dark, x, y + .28, z, .14, .41, .13);
-    block('#364544', x, y + .65, z, w, .76, .14);
-    block('#7bb0ac', x, y + .67, z + .095, w - .15, .57, .05);
-    for (let i = 0; i < 3; i++) block(i ? '#d5d5aa' : '#edf0cf', x - .15, y + .8 - i * .12, z + .124, w * (.49 - i * .085), .035, .015);
-    block(cream, x, y + .11, z + .34, w * .66, .06, .23);
+  function chart(x, z, y, width = 1.55) {
+    block('#d6b483', x, y + .035, z, width, .034, .78, .08);
+    block('#79938a', x - .08, y + .057, z - .032, width * .73, .012, .55, .08);
+    for (let i = 0; i < 4; i++) gem('#cbb183', x + (i - 1.5) * width * .143, y + .063,
+      z + .11 * Math.sin(i * 1.7), width * .11, .015, .14, i * .55);
+    for (const side of [-1, 1]) block(cream, x + side * width * .481, y + .059, z, .067, .09, .82);
+    cylinder('#716452', x + width * .33, y + .084, z + .21, .085, .044, .085);
+    cylinder(brass, x + width * .33, y + .112, z + .21, .063, .019, .063);
   }
   function books(x, z, y, count, size = 1) {
     for (let i = 0; i < count; i++) {
@@ -167,16 +171,25 @@ export function makeInterior(id, redraw) {
     print(-4.4, 3, 1.7, 1.25);
     rug(0, 1.78, 3.35, 5.25, '#65827b');
     table(items[0], 1.22); table(items[1], 1.22);
-    screen(-4.25, -2.66, 1.22); screen(-2.58, -2.66, 1.22, 1.2);
-    screen(3.36, -2.69, 1.22); lamp(4.87, -2.72, 1.26);
+    chart(-3.98, -2.66, 1.315, 1.74);
+    for (let i = 0; i < 5; i++) {
+      block(i % 2 ? '#c29768' : wood, 2.82 + i * .18, 1.342 + i * .037, -2.67, .13, .05, .8 - i * .09, -.22);
+    }
+    gem('#986847', 3.64, 1.48, -2.53, .37, .15, .13, .17);
+    block(wood, 3.64, 1.67, -2.53, .053, .41, .052);
+    block(cream, 3.73, 1.73, -2.53, .21, .25, .043, 0, -.28);
+    block(wood, -2.4, 1.354, -2.61, .72, .08, .12, -.15);
+    block('#5d5c50', -2.69, 1.426, -2.61, .19, .15, .11);
+    lamp(4.87, -2.72, 1.31);
     shelf({ ...items[2], z: 2.55 }, 2);
     plant(-5.85, -4.65, 1.06); plant(5.7, -5, 1.4);
   } else if (id === 'portfolio') {
     for (const stop of layout.stops.filter(stop => stop.project)) frame(stop.x, 2.72, -6.25, stop.project);
+    print(-2.15, 3.25, 1.42, 1.87); print(2.15, 3.25, 1.42, 1.87);
     rug(0, -.88, 10.1, 7.3, '#ab6853');
     table(items[0], 1.04, trim);
-    block('#f1d9ae', -.31, 1.19, -1.03, .55, .09, .54, -.17);
-    block('#b0735c', .34, 1.19, -1.09, .57, .09, .59, .13);
+    chart(-.14, -1.1, 1.135, 1.68);
+    lamp(.94, -1.35, 1.135);
     bench(items[1].x, items[1].z, items[1].width, items[1].depth, '#c38c68');
     bench(items[2].x, items[2].z, items[2].width, items[2].depth, '#c38c68');
     plant(-6.02, -4.7, 1.28); plant(6.02, -4.7, 1.28);
@@ -187,7 +200,8 @@ export function makeInterior(id, redraw) {
     block('#d7ae74', -4.35, 1.02, -2.99, .55, .47, .18, .16);
     block('#f0ca9c', -2.72, 1.02, -3.02, .55, .47, .18, -.14);
     table(items[2], .53); books(-3.5, -.8, .62, 2, .65);
-    table(items[0]); screen(3.4, -3.05); lamp(4.9, -3.1, 1.22);
+    table(items[0]); chart(3.4, -3.05, 1.275); lamp(4.9, -3.1, 1.28);
+    print(4.37, 3.12, 1.7, 2.11);
     plant(5.71, -5.05, 1.38);
   } else if (id === 'contatti') {
     windowAt(0, 3.01, 3.89, 1.7);
@@ -197,7 +211,7 @@ export function makeInterior(id, redraw) {
     lamp(-.95, -2.52, 1.31);
     block(cream, .58, 1.39, -2.24, 1, .12, .56, .09);
     block('#96594b', 1.62, 1.41, -2.49, .42, .19, .47);
-    table(items[1], 1.09); screen(4.15, -4.49, 1.09, 1.17);
+    table(items[1], 1.09); chart(4.15, -4.49, 1.185, 1.49);
     cylinder('#687978', -4.6, .55, -3.8, 1.03, 1.1, .73);
     cylinder('#ddb776', -4.6, 1.28, -3.8, .73, .38, .57);
     cylinder('#668781', -4.6, 1.55, -3.8, .89, .16, .66);
@@ -207,8 +221,9 @@ export function makeInterior(id, redraw) {
     shelf(items[0]); shelf(items[1]);
     rug(0, -1.04, 6.9, 6.3, '#757888');
     table(items[2], 1.06); lamp(-.91, -1.56, 1.14);
-    block(cream, -.1, 1.19, -1.2, .74, .075, .58, -.09);
+    chart(.12, -1.28, 1.156, 1.64);
     block('#bf8d69', .76, 1.19, -1.42, .62, .12, .5, .06);
+    print(-2.03, 3.41, 1.42, 1.93); print(2.03, 3.41, 1.42, 1.93);
     plant(-5.52, .3, 1.35); plant(5.64, -.6, 1.16);
   }
   part.transform.material.dispose();

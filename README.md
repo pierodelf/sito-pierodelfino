@@ -15,14 +15,14 @@ Usa WASD, le frecce o il joystick per muoverti. Trascina lo scenario o usa i pul
 
 Le cinque tappe sono accessibili direttamente dalla guida di bordo e dalla versione classica. Quest’ultima funziona anche senza JavaScript e si apre per impostazione predefinita con la preferenza di movimento ridotto.
 
-Dal borgo puoi raggiungere il mercato del pesce e il molo a sud, la spiaggia a est, la piazza con campanile a ovest e il belvedere seguendo il sentiero in salita. Gli abitanti pescano, rammendano reti, remano, camminano e si ritrovano in piazza. Avvicinati per leggere i consigli su alcune tappe. «Animazioni ambientali» ferma anche i movimenti degli abitanti.
+Il borgo è un porto mediterraneo immaginario all’epoca dei pirati. A sud trovi il mercato delle spezie, la taverna, il fortino e tre velieri all’ormeggio. Al mercato si contratta, passano facchini e le guardie inseguono un borseggiatore. Avvicinati per leggere le grida dei mercanti e i consigli su alcune tappe. «Animazioni ambientali» ferma anche i movimenti degli abitanti. Restano esplorabili la spiaggia, la piazza e il belvedere.
 
 | Tappa | Contenuto |
 | --- | --- |
-| Officina | Servizi per il web |
-| Galleria | Selezione di progetti dal portfolio |
+| Officina del maestro d’ascia | Servizi per il web |
+| Galleria delle carte nautiche | Selezione di progetti dal portfolio |
 | Casa di Piero | Profilo e collaborazioni |
 | Faro | Contatti, indirizzo e partita IVA |
-| Biblioteca | Selezione di articoli da «Risorse utili» |
+| Biblioteca e archivio nautico | Selezione di articoli da «Risorse utili» |
 
 Testi riassunti e link verificati sulle pagine pubbliche del sito e negli endpoint WordPress `/wp-json/wp/v2/pages` e `/wp-json/wp/v2/posts`. Per le schede complete, il modulo di contatto e gli archivi si segue il link al sito originale. Il logo e i metadati social sono quelli della home; i colori corallo e borgogna sono ripresi dalla palette del sito originale. Scenario, interni e personaggio sono generati nel progetto senza modelli 3D esterni. I tre quadri della galleria mostrano immagini tratte dalle corrispondenti schede del portfolio, ridotte e salvate localmente in WebP.

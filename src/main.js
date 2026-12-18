@@ -53,6 +53,7 @@ get('map-island').setAttribute('d', Array.from({ length: 40 }, (_, i) => {
   return `${i ? 'L' : 'M'}${mapX(p.x)},${mapY(p.z)}`;
 }).join('') + 'Z');
 get('map-pier').setAttribute('d', `M50,${mapY(pier.start)} L50,${mapY(pier.end)}`);
+get('map-pier').setAttribute('stroke-width', pier.width * mapScale);
 
 let world;
 let loading;
@@ -107,7 +108,7 @@ function displayFrame({ x, z, yaw, room, target, projections, speech }) {
   }
   if (currentRoom !== room) {
     roomStatus.textContent = room ? `Sei dentro: ${room.room}.` : 'Sei tornato all’esterno.';
-    locationTag.textContent = room ? room.room.toLocaleUpperCase('it') : 'MONDO 01 / SARDEGNA';
+    locationTag.textContent = room ? room.room.toLocaleUpperCase('it') : 'PORTO 01 / SARDEGNA';
     scene.setAttribute('aria-label', room ? `Interno: ${room.room}` : 'Scenario dell’isola');
     exitButton.hidden = !room;
     ambientButton.hidden = Boolean(room);

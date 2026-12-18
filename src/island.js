@@ -8,9 +8,22 @@ export const places = [
 
 export const spawn = { x: 0, z: 15 };
 export const shoreRadii = [36, 33];
-export const pier = { width: 6.6, start: 27.4, end: 40.2, height: .18 };
+export const pier = { width: 9.5, start: 27.4, end: 40.2, height: .18 };
+export const stalls = [
+  { x: -6.2, z: 26.1, color: '#57766b', stock: 'pesce', cry: 'Pesce fresco! È arrivato all’alba!' },
+  { x: 6.2, z: 26.1, color: '#a65f49', stock: 'pesce', cry: 'Sardine d’argento! Chi offre tre monete?' },
+  { x: -5.1, z: 21.9, color: '#b38c46', stock: 'frutta', cry: 'Arance e fichi! Assaggiateli prima di salpare!' },
+  { x: 5.1, z: 21.9, color: '#785650', stock: 'spezie', cry: 'Pepe, cannella e zafferano! Fate largo!' },
+  { x: -10.4, z: 22.8, color: '#764b3c', stock: 'rum', cry: 'Barili di rum! Roba da cambusa, non da salotto!' },
+  { x: 10.4, z: 22.8, color: '#577781', stock: 'stoffe', cry: 'Stoffe da Genova! Due braccia al prezzo di una!' },
+  { x: -8.9, z: 18.1, color: '#9f6345', stock: 'spezie', cry: 'Annusate lo zafferano! Il resto è polvere!' },
+  { x: 8.9, z: 18.1, color: '#7c8050', stock: 'frutta', cry: 'Limoni per la traversata! Non partite senza!' },
+];
+export const tavern = { x: -13.55, z: 17.6, width: 5.05, depth: 3.72 };
+export const fort = { x: 15, z: 23, width: 3.65, depth: 3.65 };
 export const zones = [
   { name: 'Porto e mercato', symbol: 'P', x: 0, z: 31, height: 3.6 },
+  { name: 'Mercato delle spezie', symbol: 'M', x: 0, z: 23, height: 2.6 },
   { name: 'Spiaggia', symbol: 'S', x: 25, z: 13, height: 3.3 },
   { name: 'Piazza', symbol: '✦', x: -20, z: 4, height: 3.7 },
   { name: 'Belvedere', symbol: '△', x: -23, z: -15, height: 2.1 },
@@ -20,8 +33,9 @@ const chapel = { x: -20, z: -.85, width: 6.7, depth: 4.2 };
 const landObstacles = [
   ...places,
   chapel,
-  { x: -6, z: 26.1, width: 4.15, depth: 1.65 },
-  { x: 6, z: 26.1, width: 4.15, depth: 1.65 },
+  ...stalls.map(({ x, z }) => ({ x, z, width: 3.14, depth: 1.26 })),
+  tavern,
+  fort,
 ];
 
 export function shore(angle) {

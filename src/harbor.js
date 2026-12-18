@@ -3,6 +3,7 @@ import {
   Mesh, MeshLambertMaterial, Object3D, PlaneGeometry, ShaderMaterial,
 } from 'three';
 import { shoreRadii } from './island.js';
+import { makeShips } from './ships.js';
 
 const hull = new IcosahedronGeometry(1);
 const block = new BoxGeometry();
@@ -70,11 +71,9 @@ function mooredBoats(scene) {
   canopy.setAttribute('position', new Float32BufferAttribute([0, 0, 0, 0, 1.62, 0, .032, .09, 1.36], 3));
   canopy.computeVertexNormals();
   return [
-    [-5.05, 34.8, -.16, '#b95546', false],
-    [5.05, 36.45, .09, '#507b85', true],
-    [7.4, 33.95, .73, '#cf9258', false],
     [30.1, 19.1, -.61, '#b55f49', true],
-    [-8.6, 38.9, 2.6, '#6c858c', false],
+    [12.7, 41.8, 2.6, '#6c858c', false],
+    [-12.4, 42.6, -.82, '#956c49', false],
   ].map(([x, z, yaw, color, rigged], index) => {
     const boat = new Group();
     const part = (geometry, shade, x, y, z, sx, sy, sz) => {
@@ -90,14 +89,14 @@ function mooredBoats(scene) {
     if (rigged) {
       part(block, '#8b6749', 0, .99, -.45, .065, 1.75, .065);
       part(canopy, '#f0e1b5', 0, .29, -.42, 1, 1, 1);
-    } else if (index !== 4) {
+    } else if (index === 2) {
       part(block, '#a37650', -.21, .41, .23, .35, .28, .36);
       part(hull, '#c38b55', .28, .31, .83, .27, .25, .24);
     }
     boat.position.set(x, 0, z);
     boat.rotation.y = yaw;
     scene.add(boat);
-    return { boat, phase: .95 * index };
+    return { boat, x, z, phase: .95 * index };
   });
 }
 
@@ -154,20 +153,24 @@ function flock(scene) {
 export function makeHarbor(scene) {
   const time = sea(scene);
   const boats = mooredBoats(scene);
+  const sail = makeShips(scene);
   const fly = flock(scene);
   const move = t => {
     time.value = t;
-    for (const { boat, phase } of boats) {
+    for (const { boat, x, z, phase } of boats) {
       boat.position.y = .08 + .1 * Math.sin(t * 1.63 + phase);
       boat.rotation.x = .059 * Math.sin(t * 1.13 + phase);
       boat.rotation.z = .085 * Math.cos(t * 1.38 + phase);
+      if (phase) {
+        const angle = t * .32 + phase;
+        boat.position.x = x + Math.cos(angle) * 2.65;
+        boat.position.z = z + Math.sin(angle) * 1.37;
+        boat.rotation.y = Math.atan2(-Math.sin(angle) * 2.65, Math.cos(angle) * 1.37);
+      }
     }
+    sail(t);
     fly(t);
-    const rowboat = boats[4].boat;
-    rowboat.position.x = -9.4 + Math.cos(t * .46) * 1.55;
-    rowboat.position.z = 39 + Math.sin(t * .46) * 1.25;
-    rowboat.rotation.y = -.65 + t * .46;
-    return rowboat;
+    return boats[1].boat;
   };
   move(0);
   return move;
