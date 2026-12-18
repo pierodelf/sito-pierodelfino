@@ -76,16 +76,26 @@ function makeLandscape(scene) {
 function sculpt(scene) {
   const random = randomizer();
   const batches = new Map();
+  const staticMaterial = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, flatShading: true });
+  const staticColor = new Color();
+  function batch(shape, matrix, color, x, z) {
+    const key = Math.floor(x / 16) + ':' + Math.floor(z / 16);
+    const geometry = (shape.index ? shape.toNonIndexed() : shape.clone()).applyMatrix4(matrix);
+    geometry.deleteAttribute('uv');
+    const rgb = new Float32Array(geometry.attributes.position.count * 3);
+    staticColor.set(color);
+    for (let i = 0; i < rgb.length; i += 3) staticColor.toArray(rgb, i);
+    geometry.setAttribute('color', new Float32BufferAttribute(rgb, 3));
+    if (!batches.has(key)) batches.set(key, []);
+    batches.get(key).push(geometry);
+  }
   function piece(shape, color, x, y, z, sx, sy, sz, yaw = 0, lean = 0) {
     const mesh = new Mesh(shape);
     mesh.position.set(x, y, z);
     mesh.scale.set(sx, sy, sz);
     mesh.rotation.set(0, yaw, lean);
     mesh.updateMatrix();
-    const geometry = shape.clone().applyMatrix4(mesh.matrix);
-    geometry.deleteAttribute('uv');
-    if (!batches.has(color)) batches.set(color, []);
-    batches.get(color).push(geometry.index ? geometry.toNonIndexed() : geometry);
+    batch(shape, mesh.matrix, color, x, z);
   }
   const block = (...args) => piece(box, ...args);
   const slab = (color, x, z, sx, sz, yaw = 0, y = .025) => piece(disk, color, x, y, z, sx, 1, sz, yaw);
@@ -296,11 +306,7 @@ function sculpt(scene) {
     mesh.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), direction.clone().normalize());
     mesh.scale.set(width, direction.length(), width);
     mesh.updateMatrix();
-    const geometry = box.clone().applyMatrix4(mesh.matrix);
-    geometry.deleteAttribute('uv');
-    if (!batches.has(color)) batches.set(color, []);
-    batches.get(color).push(geometry.toNonIndexed());
-    geometry.dispose();
+    batch(box, mesh.matrix, color, mesh.position.x, mesh.position.z);
   }
   const stoneSites = [[], []];
   const shapes = { block, slab, path, crate, lantern, awning, beam,
@@ -334,9 +340,11 @@ function sculpt(scene) {
     return mesh;
   });
 
-  for (const [color, geometries] of batches) {
+  for (const geometries of batches.values()) {
     const merged = mergeGeometries(geometries);
-    scene.add(new Mesh(merged, new MeshLambertMaterial({ color, side: DoubleSide, flatShading: true })));
+    const mesh = new Mesh(merged, staticMaterial);
+    mesh.matrixAutoUpdate = false;
+    scene.add(mesh);
     geometries.forEach(geometry => geometry.dispose());
   }
   return camera => {
@@ -349,7 +357,7 @@ function sculpt(scene) {
 }
 
 export function createWorld(canvas, container, onFrame, reducedMotion) {
-  const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' });
+  const renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'low-power' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   const scene = new Scene();
   scene.background = new Color('#b9d9cf');

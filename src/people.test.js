@@ -23,3 +23,29 @@ test('villagers use detailed face instances near the camera and cheaper shapes a
   assert.equal(detailed.count, 0);
   assert.ok(meshes.some(mesh => mesh.count > 0));
 });
+
+test('character LOD submits complementary screen-door weights across the transition', () => {
+  const scene = new Group();
+  const { paint } = makeVillagers(scene, [{ action: 'chat', x: 0, z: 0, shirt: '#826a51', pants: '#544a41' }]);
+  const camera = new PerspectiveCamera(45, 1, .08, 260);
+  const player = new Vector3();
+  const meshes = scene.children[0].children;
+  const low = meshes.find(mesh => mesh.geometry.type === 'IcosahedronGeometry');
+  const high = meshes.find(mesh => mesh.geometry.type === 'SphereGeometry');
+  const read = mesh => mesh.geometry.attributes.instanceLod.array[0];
+  function sample(distance) {
+    camera.position.set(0, .022, distance);
+    camera.lookAt(0, 1, 0);
+    paint(1, camera, null, true, player, true);
+  }
+  sample(15.5);
+  assert.ok(low.count > 0 && high.count > 0);
+  assert.equal(read(low), -.5);
+  assert.equal(read(high), .5);
+  sample(18);
+  assert.equal(high.count, 0);
+  assert.equal(read(low), -1);
+  sample(13);
+  assert.ok(high.count > 0);
+  assert.equal(read(high), 1);
+});

@@ -9,7 +9,7 @@ const hull = new IcosahedronGeometry(1);
 const block = new BoxGeometry();
 
 function sea(scene) {
-  const geometry = new PlaneGeometry(480, 480, 128, 128).rotateX(-Math.PI / 2);
+  const geometry = new PlaneGeometry(480, 480, 80, 80).rotateX(-Math.PI / 2);
   const material = new ShaderMaterial({
     uniforms: {
       t: { value: 0 },
@@ -38,22 +38,28 @@ function sea(scene) {
       varying float depth;
       void main() {
         vec2 p = seaPoint;
-        vec2 q = p / vec2(${shoreRadii[0]}.0, ${shoreRadii[1]}.0);
-        if (p.y > 0.) for (int i = 0; i < 5; i++) {
-          float tilt = q.y * q.y / dot(q, q);
-          q.y = p.y / (${shoreRadii[1]}.0 - ${southInset}.0 * tilt);
-        }
-        float angle = atan(q.y, q.x);
-        float edge = length(q) - (1. + .095 * sin(3. * angle + .5) + .055 * cos(5. * angle - .5));
         float waves = sin(p.x * .91 + p.y * .29 - t * 1.5)
           + .57 * sin(p.y * 1.58 - p.x * .13 - t * 1.28);
         float light = smoothstep(.72, 1.46, waves) * (.12 + .06 * sin(p.x * .64 + t * .34));
-        vec3 color = mix(shallow, deep, smoothstep(-.02, .56, edge));
-        color = mix(color, wake, light);
-        float broken = .66 + .34 * sin(angle * 59. + 2. * sin(angle * 21.) + t * .93);
-        float foam = (1. - smoothstep(.012, .034, abs(edge - .018 - .013 * sin(angle * 12. + t * 1.25)))) * broken;
-        float surf = (1. - smoothstep(.005, .017, abs(edge - .085 - .027 * sin(angle * 7. - t * 1.10)))) * .39 * broken;
-        color = mix(color, wake, clamp(foam * .94 + surf, 0., 1.));
+        vec2 q = p / vec2(${shoreRadii[0]}.0, ${shoreRadii[1]}.0);
+        vec3 color = deep;
+        float foam = 0.;
+        if (dot(q, q) < 2.925) {
+          if (p.y > 0.) for (int i = 0; i < 5; i++) {
+            float tilt = q.y * q.y / max(dot(q, q), .0001);
+            q.y = p.y / (${shoreRadii[1]}.0 - ${southInset}.0 * tilt);
+          }
+          float angle = atan(q.y, q.x);
+          float edge = length(q) - (1. + .095 * sin(3. * angle + .5) + .055 * cos(5. * angle - .5));
+          color = mix(shallow, deep, smoothstep(-.02, .56, edge));
+          if (abs(edge) < .14) {
+            float broken = .66 + .34 * sin(angle * 59. + 2. * sin(angle * 21.) + t * .93);
+            float nearFoam = 1. - smoothstep(.012, .034, abs(edge - .018 - .013 * sin(angle * 12. + t * 1.25)));
+            float surf = 1. - smoothstep(.005, .017, abs(edge - .085 - .027 * sin(angle * 7. - t * 1.10)));
+            foam = (nearFoam * .94 + surf * .39) * broken;
+          }
+        }
+        color = mix(color, wake, clamp(light + foam * (1. - light), 0., 1.));
         color = mix(color, haze, smoothstep(78., 210., depth));
         gl_FragColor = vec4(color, 1.);
         #include <colorspace_fragment>
@@ -61,6 +67,9 @@ function sea(scene) {
   });
   const surface = new Mesh(geometry, material);
   surface.position.y = -.19;
+  surface.renderOrder = 1;
+  surface.matrixAutoUpdate = false;
+  surface.updateMatrix();
   scene.add(surface);
   return material.uniforms.t;
 }
