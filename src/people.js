@@ -1,14 +1,15 @@
 import {
   BoxGeometry, Color, CylinderGeometry, Group, IcosahedronGeometry, InstancedMesh, Matrix4, MeshLambertMaterial,
-  Object3D, Quaternion, Vector3,
+  Object3D, Quaternion, SphereGeometry, Vector3,
 } from 'three';
 import { groundHeight, stalls } from './island.js';
 
 const tau = Math.PI * 2;
-const skinShades = ['#d3a07e', '#bf8b62', '#a97755', '#ddaf85', '#906444'];
-const hairShades = ['#49372f', '#584236', '#74736a', '#362e2a', '#885d40'];
-const shared = [new BoxGeometry(), new IcosahedronGeometry(1, 1), new CylinderGeometry(1, .79, 1, 8)];
-const material = new MeshLambertMaterial({ color: '#ffffff', flatShading: true });
+const skinShades = ['#cd9879', '#b47d56', '#a06d51', '#dfad89', '#84543e', '#bb876f', '#e0ba96'];
+const hairShades = ['#49372f', '#584236', '#83776b', '#362e2a', '#885537', '#54423c', '#b19876'];
+const shared = [new BoxGeometry(), new IcosahedronGeometry(1, 1), new CylinderGeometry(1, .64, 1, 8),
+  new SphereGeometry(1, 12, 8), new CylinderGeometry(.7, 1, 1, 8)];
+const material = new MeshLambertMaterial({ color: '#ffffff' });
 const tint = new Color();
 
 function crowdBatch(capacity) {
@@ -43,9 +44,9 @@ function crowdBatch(capacity) {
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       });
     },
-    part(root, shape, color, x, y, z, sx, sy, sz, tilt = 0) {
+    part(root, shape, color, x, y, z, sx, sy, sz, tilt = 0, yaw = 0) {
       basis.position.set(x, y, z);
-      basis.rotation.set(0, 0, tilt);
+      basis.rotation.set(0, yaw, tilt);
       basis.scale.set(sx, sy, sz);
       basis.updateMatrix();
       write(shape, color, root);
@@ -64,37 +65,66 @@ function crowdBatch(capacity) {
   };
 }
 
-function skeleton(batch, root, palette, pose, detail = true) {
+function skeleton(batch, root, palette, pose, detail, style) {
   const [skin, hair, shirt, pants, shoes, accessory] = palette;
   const hip = pose.hip ?? .91;
   const leaning = pose.lean ?? 0;
-  const shoulder = hip + .56;
+  const breathing = pose.breath ?? 0;
+  const sway = (pose.walk ?? 0) * .046;
+  const shoulder = hip + .55 + breathing * .013;
   const part = (shape, color, x, y, z, sx, sy, sz, tilt) => batch.part(root, shape, color, x, y, z, sx, sy, sz, tilt);
   const link = (color, a, b, width, shape, depth) => batch.segment(root, color, a, b, width, shape, depth);
-  part(1, pants, 0, hip + .07, 0, .24, .18, .159);
-  part(1, shirt, 0, hip + .33, leaning * .46, .247, .365, .147);
-  part(1, shirt, 0, shoulder - .012, leaning, .276, .12, .145);
-  part(2, skin, 0, shoulder + .09, leaning, .069, .16, .071);
-  const headY = shoulder + .27;
+  const rounded = detail ? 3 : 1;
+  part(rounded, pants, sway, hip + .074, -.01, .186, .134, .123);
+  part(rounded, shirt, sway * .56, hip + .265, leaning * .41, .169, .233, .11);
+  part(rounded, shirt, -sway * .34, hip + .419, leaning * .68, .217, .216, .139 + breathing * .009, -sway);
+  part(rounded, shirt, -sway * .52, shoulder - .048, leaning, .244, .102, .126, -sway * .65);
+  part(2, skin, -sway * .49, shoulder + .062, leaning, .061, .153, .066);
+  const headY = shoulder + .232;
   const headZ = leaning + .015;
-  part(1, skin, 0, headY, headZ, .14, .181, .139);
-  part(1, hair, 0, headY + .095, headZ - .033, .149, .122, .143, .14);
+  const turn = detail ? pose.turn ?? 0 : 0;
+  const sin = Math.sin(turn), cos = Math.cos(turn);
+  const face = (shape, color, x, y, z, sx, sy, sz, tilt = 0) =>
+    batch.part(root, shape, color, x * cos + z * sin - sway * .48, headY + y, headZ - x * sin + z * cos, sx, sy, sz, tilt, turn);
+  const age = style.age;
+  face(rounded, skin, 0, .018, -.012, age === 'child' ? .13 : .114, .144, .115);
+  if (detail) face(3, skin, 0, -.055, .026, .086, .08, .087);
+  face(rounded, hair, 0, .08, -.038, .12, .095, .112, .11);
   if (detail) {
-    part(1, hair, -.069, headY + .132, headZ + .056, .078, .069, .082, .37);
-    part(1, skin, -.142, headY - .014, headZ, .035, .052, .03);
-    part(1, skin, .142, headY - .014, headZ, .035, .052, .03);
-    part(1, skin, 0, headY - .012, headZ + .129, .034, .047, .045);
-    part(0, '#3f3830', -.049, headY + .018, headZ + .129, .033, .018, .012);
-    part(0, '#3f3830', .049, headY + .018, headZ + .129, .033, .018, .012);
-    part(0, '#925e49', 0, headY - .071, headZ + .107, .054, .012, .02);
-    part(0, '#e6d3b5', 0, shoulder + .015, leaning + .126, .17, .041, .034);
+    if (style.hair === 'tied') {
+      face(3, hair, 0, .02, -.132, .067, .066, .07);
+      face(3, hair, .01, -.052, -.154, .05, .09, .052, .14);
+    } else if (style.hair === 'wave') {
+      face(3, hair, -.047, .104, .039, .077, .055, .065, .35);
+      face(3, hair, .061, .084, .026, .061, .045, .063, -.25);
+    } else {
+      face(3, hair, .014, .098, .044, .098, .04, .041, -.28);
+    }
+    const blinkScale = pose.blink ? .18 : 1;
+    for (const side of [-1, 1]) {
+      face(3, skin, side * .107, -.019, -.008, .024, .038, .023, -side * .12);
+      face(3, '#ece0cb', side * .047, .023, .093, .026, .013 * blinkScale, .018, side * -.075);
+      face(3, style.iris, side * .044, .023, .107, .011, .0115 * blinkScale, .008);
+      if (!pose.blink) face(3, '#332820', side * .043, .023, .114, .0048, .006, .004);
+      face(3, hair, side * .047, .05, .099, .028, .008, .012, side * -.14);
+      if (age === 'older') face(3, '#986a53', side * .055, .004, .105, .022, .003, .005, side * -.14);
+    }
+    face(3, skin, 0, .001, .111, .019, .039, .028, -.039);
+    face(3, skin, 0, -.023, .132, .026, .016, .019);
+    if (style.beard === 'full') face(3, hair, 0, -.077, .058, .087, .076, .065);
+    if (style.beard) for (const side of [-1, 1]) {
+      face(3, hair, side * .021, -.045, .108, .029, .009, .014, side * .26);
+    }
+    const speaking = pose.speech ?? 0;
+    face(3, '#733e34', 0, -.063, style.beard === 'full' ? .122 : .108, .036, .007 + speaking * .011, .007);
+    part(0, '#e6d3b5', 0, shoulder + .015, leaning + .116, .155, .039, .034);
   }
   if (['captain', 'tricorn', 'guard'].includes(accessory)) {
     const hat = accessory === 'guard' ? '#654538' : '#453633';
-    part(1, hat, 0, headY + .177, headZ + .01, .152, .114, .143);
-    for (const side of [-1, 1]) part(1, hat, side * .126, headY + .137, headZ + .017, .134, .067, .177, side * .44);
-    part(1, hat, 0, headY + .12, headZ + .144, .112, .045, .117);
-    part(0, '#c79a58', 0, headY + .158, headZ + .155, .129, .025, .036);
+    face(rounded, hat, 0, .143, .004, .133, .082, .127);
+    for (const side of [-1, 1]) face(1, hat, side * .102, .124, .017, .113, .049, .145, side * .44);
+    face(1, hat, 0, .102, .113, .102, .038, .11);
+    if (detail) face(0, '#c79a58', 0, .132, .123, .112, .022, .031);
     if (accessory === 'captain') {
       part(1, shirt, 0, hip - .03, -.06, .248, .29, .178);
       part(0, '#eddbb6', 0, shoulder - .065, leaning + .148, .137, .154, .041);
@@ -106,8 +136,8 @@ function skeleton(batch, root, palette, pose, detail = true) {
       part(0, '#d3a35c', 0, hip + .129, .186, .087, .083, .026);
     }
   } else if (accessory === 'cap') {
-    part(1, '#963f36', 0, headY + .113, headZ - .013, .153, .11, .151);
-    part(1, '#963f36', .122, headY + .016, headZ - .091, .064, .12, .059, -.26);
+    face(rounded, style.sash, 0, .096, -.014, .125, .079, .127);
+    face(1, style.sash, .098, .016, -.074, .043, .096, .041, -.26);
   } else if (accessory === 'apron') {
     part(0, '#e4d4af', 0, hip + .225, leaning * .5 + .148, .268, .426, .047);
   } else if (accessory === 'bag') {
@@ -117,41 +147,60 @@ function skeleton(batch, root, palette, pose, detail = true) {
       for (const side of [-1, 1]) part(0, '#b28b56', side * .148, hip + .343, leaning * .62 + .139, .045, .42, .021);
     }
   }
+  if (age !== 'child') {
+    if (style.skirt) {
+      part(4, pants, sway, hip - .239, 0, .198, .66, .161);
+      if (detail) part(4, style.sash, sway, hip - .544, .004, .196, .065, .156);
+    }
+    if (detail && accessory !== 'captain') {
+      for (const side of [-1, 1]) part(3, style.vest, side * .083, hip + .328, .106 + leaning * .47, .082, .209, .039, side * -.08);
+      part(0, style.sash, sway * .42, hip + .146, .124, .314, .054, .062, sway);
+      part(0, '#b89355', sway * .42, hip + .147, .159, .048, .045, .016);
+    }
+  }
   for (let i = 0; i < 2; i++) {
     const side = i ? 1 : -1;
     const driving = (pose.walk ?? 0) * side;
     const kneeZ = pose.knees ?? driving * .242;
     const ankleZ = pose.feet ?? driving * .45;
     const ankleY = pose.ankles ?? (.12 + Math.max(0, -driving) * .18);
-    const knee = [side * .129, Math.max(.24, hip - .398 + Math.max(0, -driving) * .05), kneeZ];
-    const ankle = [side * .137, ankleY, ankleZ];
-    link(pants, [side * .118, hip + .015, 0], knee, .095, 2, .096);
-    link(pants, knee, ankle, .079, 2, .078);
-    part(1, shoes, ankle[0], ankle[1] - .047, ankle[2] + .062, .094, .072, .159);
-    if (detail) part(0, '#d9c5a3', ankle[0], ankle[1] - .091, ankle[2] + .074, .151, .033, .192);
-    const elbow = pose.elbows?.[i] ?? [side * .296, hip + .30, leaning - driving * .27];
-    const hand = pose.hands?.[i] ?? [side * .299, hip + .035, leaning - driving * .44 + .056];
-    const arm = [side * .221, shoulder - .066, leaning];
+    const knee = [side * .101 + sway * .32, Math.max(.24, hip - .388 + Math.max(0, -driving) * .055), kneeZ];
+    const ankle = [side * .11, ankleY, ankleZ];
+    if (!style.skirt) link(pants, [side * .103 + sway, hip + .035, 0], knee, .086, 2, .089);
+    link(style.skirt ? shoes : pants, knee, ankle, .068, 2, .073);
+    part(rounded, shoes, ankle[0], ankle[1] - .034, ankle[2] + .054, .069, .073, .129);
+    if (detail) {
+      part(2, shoes, ankle[0], ankle[1] + .045, ankle[2], .062, .144, .064);
+      part(1, '#534135', ankle[0], ankle[1] - .088, ankle[2] + .063, .073, .022, .132);
+    }
+    const elbow = pose.elbows?.[i] ?? [side * .244 - sway * .3, hip + .27, leaning - driving * .245];
+    const hand = pose.hands?.[i] ?? [side * .239, hip + .015, leaning - driving * .396 + .043 + breathing * .017];
+    const arm = [side * .202 - sway * .63, shoulder - .064, leaning];
     const cuff = arm.map((v, j) => v + (elbow[j] - v) * .63);
-    link(shirt, arm, cuff, .086, 2, .083);
-    link(skin, cuff, elbow, .06, 2, .063);
-    link(skin, elbow, hand, .053, 2, .054);
-    part(1, skin, ...hand, .062, .083, .069);
+    const longSleeve = accessory === 'captain' || accessory === 'guard';
+    link(shirt, arm, cuff, .071, 2, .077);
+    link(longSleeve ? shirt : skin, cuff, elbow, .053, 2, .056);
+    link(longSleeve ? shirt : skin, elbow, hand, .044, 2, .047);
+    if (detail && longSleeve) part(3, '#d1b78b', hand[0], hand[1] + .035, hand[2], .045, .034, .052);
+    part(rounded, skin, ...hand, .045, .066, .052);
+    if (detail) part(3, skin, hand[0] - side * .032, hand[1] + .015, hand[2] + .029, .021, .037, .024, side * -.24);
   }
 }
 
 const identity = new Matrix4();
 const playerPalette = ['#d5a583', '#493732', '#ac5347', '#4c656b', '#504237', 'captain'];
+const playerStyle = { age: 'adult', hair: 'wave', iris: '#596b5a' };
 
 export function makePlayer() {
-  const batch = crowdBatch(42);
+  const batch = crowdBatch(52);
   function pose(step, activity, still) {
     batch.begin();
     skeleton(batch, identity, playerPalette, {
       hip: .915 + Math.abs(step) * .042 + still * .018,
       walk: step,
       lean: activity * .055 + still * .018,
-    });
+      breath: still,
+    }, true, playerStyle);
     batch.commit();
   }
   pose(0, 0, 0);
@@ -194,17 +243,31 @@ const cast = [
 ];
 
 export function makeVillagers(scene) {
-  const batch = crowdBatch(cast.length * 28);
+  const batch = crowdBatch(cast.length * 45);
   const actor = new Object3D();
   const props = new Matrix4();
+  const screen = new Vector3();
   scene.add(batch.group);
-  const villagers = cast.map((person, i) => ({
-    ...person, phase: i * 1.37, scale: person.scale ?? (.92 + .045 * (i % 4)),
-    palette: [skinShades[i % 5], hairShades[(i + 2) % 5], person.shirt, person.pants, '#58483c', person.hat],
-  }));
+  const villagers = cast.map((person, i) => {
+    const age = person.action === 'kid' ? 'child' : i % 6 === 2 ? 'older' : 'adult';
+    return {
+      ...person, phase: i * 1.37, scale: person.scale ?? (.91 + .036 * (i % 5)),
+      build: [.89, 1.03, 1.19, .97, 1.1][i % 5],
+      turn: 0,
+      palette: [skinShades[i % 7], age === 'older' ? hairShades[2] : hairShades[(i + 2) % 7],
+        person.shirt, person.pants, '#58483c', person.hat],
+      style: {
+        age, hair: ['wave', 'tied', 'cropped'][i % 3], iris: ['#596b5a', '#594538', '#49666b'][i % 3],
+        beard: age !== 'child' && (i % 5 === 0 ? 'full' : i % 5 === 2 ? 'moustache' : ''),
+        vest: ['#987a53', '#5d675a', '#794f42', '#6c5951'][i % 4], sash: ['#963f36', '#526b63', '#9c6842'][i % 3],
+        skirt: (person.action === 'haggle' || person.action === 'sell') && i % 4 === 0,
+      },
+    };
+  });
 
-  function paint(time, camera, rowboat, playing) {
+  function paint(time, camera, rowboat, playing, player, animated) {
     batch.begin();
+    camera.updateMatrixWorld();
     for (const p of villagers) {
       const t = time + p.phase;
       let x = p.x, z = p.z, yaw = p.yaw ?? 0;
@@ -243,10 +306,13 @@ export function makeVillagers(scene) {
         pose.hands = [[-.27, 1.1, .43], [.27, 1.1, .43]];
       } else if (p.action === 'sell') {
         pose.elbows = [[-.33, 1.11, .28], [.31, 1.18, .20]];
-        pose.hands = [[-.2, 1.12, .54], [.19 + wave * .13, 1.24 + wave * .14, .55]];
+        const call = Math.max(0, Math.sin(t * 1.4));
+        pose.hands = [[-.2, 1.12, .54], [.19 + wave * .13, 1.24 + call * .29, .55 - call * .23]];
+        pose.speech = call * Math.abs(Math.sin(t * 12));
       } else if (p.action === 'chat' || p.action === 'haggle') {
         pose.elbows = [[-.29, 1.15, .06], [.32, 1.18, .18]];
         pose.hands = [[-.28, .95, .14], [.30 + wave * .11, 1.14 + wave * .16, p.action === 'haggle' ? .52 : .38]];
+        pose.speech = Math.max(0, Math.sin(t * 2.2)) * Math.abs(Math.sin(t * 13));
       } else if (p.action === 'drink') {
         pose.elbows = [[-.29, 1.15, .06], [.31, 1.16, .21]];
         pose.hands = [[-.28, .95, .14], [.19, 1.29 + Math.max(0, wave) * .29, .29]];
@@ -270,11 +336,27 @@ export function makeVillagers(scene) {
           hands: [[-.55, .69 + wave * .06, .22 + wave * .19], [.55, .69 + wave * .06, .22 + wave * .19]],
         };
       }
+      screen.set(x, y + .98, z).project(camera);
+      if (playing && (screen.z > 1 || Math.abs(screen.x) > 1.5 || Math.abs(screen.y) > 1.65)) continue;
+      const detail = playing && distance < 17 ** 2;
+      if (detail && animated && p.action !== 'sun' && p.action !== 'row') {
+        const dx = player.x - x, dz = player.z - z;
+        const angle = Math.atan2(dx, dz) - yaw;
+        const toward = Math.atan2(Math.sin(angle), Math.cos(angle));
+        const proximity = Math.max(0, Math.min(1, (5.2 - Math.hypot(dx, dz)) / 2.1));
+        const desired = Math.abs(toward) < 1.58 ? toward * proximity * .78 : 0;
+        p.turn += (desired - p.turn) * .15;
+      } else if (!animated) {
+        p.turn = 0;
+      }
+      pose.turn = p.turn;
+      pose.breath = Math.sin(t * 2.1);
+      pose.blink = t % 4.7 < .11;
       actor.position.set(x, y, z);
       actor.rotation.set(pitch * Math.cos(yaw), yaw, pitch * -Math.sin(yaw));
-      actor.scale.setScalar(p.scale);
+      actor.scale.set(p.scale * p.build, p.scale, p.scale * (.7 + p.build * .3));
       actor.updateMatrix();
-      skeleton(batch, actor.matrix, p.palette, pose, playing && distance < 25 ** 2);
+      skeleton(batch, actor.matrix, p.palette, pose, detail, p.style);
       const prop = (shape, color, ...sizes) => batch.part(actor.matrix, shape, color, ...sizes);
       const link = (color, a, b, width) => batch.segment(actor.matrix, color, a, b, width);
       if (p.action === 'fish') {

@@ -13,6 +13,8 @@ Apri http://localhost:4173/. Per lo sviluppo usa `npm run dev`.
 
 Usa WASD, le frecce o il joystick per muoverti. Trascina lo scenario o usa i pulsanti per ruotare la visuale. Avvicinati a una porta e premi E o scegli «Entra». All’interno puoi camminare, interagire con gli oggetti allo stesso modo e uscire dalla porta, con il pulsante «Esci dal locale» o con Esc. Il pulsante «Animazioni ambientali» ferma mare, barche e gabbiani.
 
+Per lo zoom usa i pulsanti + e −, due dita sulla visuale o, con la visuale attiva, la rotella, il trackpad o i tasti + e −. Il porto e ogni interno conservano il proprio livello di zoom durante la visita.
+
 Le cinque tappe sono accessibili direttamente dalla guida di bordo e dalla versione classica. Quest’ultima funziona anche senza JavaScript e si apre per impostazione predefinita con la preferenza di movimento ridotto.
 
 Il borgo è un porto mediterraneo immaginario all’epoca dei pirati. A sud trovi il mercato delle spezie, la taverna, il fortino e tre velieri all’ormeggio. Al mercato si contratta, passano facchini e le guardie inseguono un borseggiatore. Avvicinati per leggere le grida dei mercanti e i consigli su alcune tappe. «Animazioni ambientali» ferma anche i movimenti degli abitanti. Restano esplorabili la spiaggia, la piazza e il belvedere.

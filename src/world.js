@@ -4,9 +4,10 @@ import {
   MeshLambertMaterial, PerspectiveCamera, Scene, TorusGeometry, Vector3, WebGLRenderer,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { cameraArm, cameraBox, clampZoom, defaultZoom, zoomRange } from './camera.js';
 import { makeHarbor } from './harbor.js';
 import { makeInterior } from './interior.js';
-import { coastPoint, doorstep, groundHeight, nearby, places, spawn, terrainHeight, walkable, zones } from './island.js';
+import { chapel, coastPoint, doorstep, fort, groundHeight, nearby, places, spawn, stalls, tavern, terrainHeight, walkable, zones } from './island.js';
 import { makePlayer, makeVillagers } from './people.js';
 import { interiorSpawn, roomNearby, rooms, roomWalkable } from './rooms.js';
 import { sculptZones } from './zones.js';
@@ -305,7 +306,7 @@ export function createWorld(canvas, container, onFrame, reducedMotion) {
   const sun = new DirectionalLight('#fff0c8', 2.3);
   sun.position.set(-22, 42, 27);
   scene.add(new AmbientLight('#e5ebd7', 1.15), sun);
-  const camera = new PerspectiveCamera(43, 1, .2, 260);
+  const camera = new PerspectiveCamera(43, 1, .08, 260);
   const { player, pose } = makePlayer();
   const shadow = new Mesh(disk, new MeshLambertMaterial({ color: colors.shadow }));
   shadow.scale.set(.67, 1, .46);
@@ -319,6 +320,16 @@ export function createWorld(canvas, container, onFrame, reducedMotion) {
   let rowboat = harbor(0);
   const outdoorTargets = [...places, ...zones];
   const interiors = new Map();
+  const zooms = new Map();
+  const exteriorArm = cameraArm([
+    ...places, { ...chapel, height: 5.3 }, { ...fort, height: 5.1 }, { ...tavern, height: 3.8 },
+    ...stalls.map(stall => ({ ...stall, width: 3.7, depth: 2.05, bottom: 2.35, height: .32 })),
+    ...stalls.map(stall => ({ ...stall, width: 3.15, depth: 1.3, height: 1.28 })),
+  ].map(cameraBox));
+  const interiorArms = new Map();
+  const origin = new Vector3();
+  const ideal = new Vector3();
+  const aim = new Vector3();
 
   let playing = false;
   let paused = false;
@@ -334,11 +345,13 @@ export function createWorld(canvas, container, onFrame, reducedMotion) {
   let stepped = false;
   let yaw = 0;
   let lift = 7.2;
+  let zoom = defaultZoom;
   let inputX = 0;
   let inputZ = 0;
   let width = 1;
   let height = 1;
   const projected = new Vector3();
+  const zoomTarget = () => zooms.get(room?.id ?? 'island') ?? defaultZoom;
 
   function project(x, y, z, limit = .84) {
     projected.set(x, y, z).project(camera);
@@ -355,20 +368,35 @@ export function createWorld(canvas, container, onFrame, reducedMotion) {
     const ground = room ? 0 : groundHeight(x, z);
     player.position.y = ground + .025;
     shadow.position.set(x + .16, room ? .075 : ground + .043, z - .06);
-    if (room) {
-      const fallbackDistance = camera.aspect < .85 ? 6.8 : 7.5;
-      camera.position.set(x + Math.sin(yaw) * fallbackDistance, lift, Math.max(-6.29, z + Math.cos(yaw) * fallbackDistance));
-      camera.lookAt(x - Math.sin(yaw) * 2.15, 1.35, z - Math.cos(yaw) * 2.15);
-      activeScene.userData.cutaway(camera);
-    } else if (playing) {
-      camera.position.set(x + Math.sin(yaw) * 9.5, ground + lift, z + Math.cos(yaw) * 9.5);
-      camera.lookAt(x - Math.sin(yaw) * 5.6, ground + 1.8, z - Math.cos(yaw) * 5.6);
+    if (playing) {
+      const sin = Math.sin(yaw), cos = Math.cos(yaw);
+      const portrait = camera.aspect < .85;
+      const overview = room ? 0 : Math.max(0, (zoom - .57) / .43) ** 2;
+      const distance = room ? zoomRange(zoom, 1.8, portrait ? 6.8 : 7.5, 13)
+        : zoomRange(zoom, 1.82, 9.5, Math.max(71, 38 / camera.aspect));
+      const rise = room ? zoomRange(zoom, 1.88, lift, 14) : zoomRange(zoom, 1.88, lift, Math.max(51, 30 / camera.aspect));
+      const ahead = room ? zoomRange(zoom, 1.55, 2.15, .8) : zoomRange(zoom, 2.5, 5.6, 0);
+      const shoulder = zoomRange(zoom, .49, 0, 0);
+      const centerX = x * (1 - overview);
+      const centerZ = z * (1 - overview) + 9 * overview;
+      origin.set(x, ground + 1.49, z);
+      ideal.set(centerX + sin * distance + cos * shoulder, ground * (1 - overview) + rise,
+        centerZ + cos * distance - sin * shoulder);
+      aim.set(centerX - sin * ahead + cos * shoulder, room ? 1.4 : (ground + zoomRange(zoom, 1.56, 1.8, .5)) * (1 - overview), centerZ - cos * ahead - sin * shoulder);
+      if (room) {
+        interiorArms.get(room.id)(origin, ideal, camera.position);
+        activeScene.userData.cutaway(camera);
+      } else {
+        exteriorArm(origin, ideal, camera.position);
+      }
+      if (camera.position.distanceToSquared(aim) < .01) aim.set(x - sin, ground + 1.49, z - cos);
+      camera.lookAt(aim);
     } else {
       const zoom = Math.max(1.18, 1.53 / camera.aspect);
       camera.position.set(27 * zoom, 54 * zoom, 70 * zoom);
       camera.lookAt(0, 0, 3.7);
     }
-    if (!room) villagers.paint(ambientTime, camera, rowboat, playing);
+    if (!room) villagers.paint(ambientTime, camera, rowboat, playing, player.position, animated());
     renderer.render(activeScene, camera);
     if (!updateLabels) return;
     const targets = room ? rooms[room.id].stops : outdoorTargets;
@@ -391,7 +419,7 @@ export function createWorld(canvas, container, onFrame, reducedMotion) {
   }
 
   function requestFrame() {
-    if (!frame && !paused && !document.hidden && ((playing && (stepped || Math.hypot(inputX, inputZ) > .035)) || animated())) {
+    if (!frame && !paused && !document.hidden && ((playing && (stepped || zoom !== zoomTarget() || Math.hypot(inputX, inputZ) > .035)) || animated())) {
       frame = requestAnimationFrame(tick);
     }
   }
@@ -404,6 +432,11 @@ export function createWorld(canvas, container, onFrame, reducedMotion) {
     }
     const delta = previous ? Math.min((time - previous) / 1000, .042) : 0;
     previous = time;
+    const zooming = zoom !== zoomTarget();
+    if (zooming) {
+      const gap = zoomTarget() - zoom;
+      zoom = reducedMotion.matches || Math.abs(gap) < .002 ? zoomTarget() : zoom + gap * (1 - Math.exp(-delta * 14));
+    }
     const length = playing ? Math.hypot(inputX, inputZ) : 0;
     const moving = length > .035;
     if (moving) {
@@ -434,7 +467,7 @@ export function createWorld(canvas, container, onFrame, reducedMotion) {
       if (!room) rowboat = harbor(ambientTime);
       ambientFrame = time;
     }
-    if (moving || settling || repaintAmbient) draw(moving || settling);
+    if (moving || settling || repaintAmbient || zooming) draw(moving || settling || zooming);
     requestFrame();
     if (!frame) previous = 0;
   }
@@ -444,6 +477,7 @@ export function createWorld(canvas, container, onFrame, reducedMotion) {
     height = Math.max(1, container.clientHeight);
     camera.aspect = width / height;
     camera.fov = room ? (camera.aspect < .85 ? 59 : 47) : playing && camera.aspect < .85 ? 51 : 43;
+    camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
     draw();
   }
@@ -473,6 +507,10 @@ export function createWorld(canvas, container, onFrame, reducedMotion) {
       inputZ = z;
       requestFrame();
     },
+    zoomBy(amount) {
+      zooms.set(room?.id ?? 'island', clampZoom(zoomTarget() + amount));
+      requestFrame();
+    },
     look(dx, dy = 0) {
       if (paused) return;
       yaw = (yaw + dx) % (2 * Math.PI);
@@ -483,13 +521,20 @@ export function createWorld(canvas, container, onFrame, reducedMotion) {
       if (room || !rooms[place.id]) return;
       const position = doorstep(place);
       outside = { ...position, rotation: player.rotation.y, yaw, lift };
-      if (!interiors.has(place.id)) interiors.set(place.id, makeInterior(place.id, () => {
-        if (room?.id === place.id && !document.hidden) draw(false);
-      }));
+      if (!interiors.has(place.id)) {
+        interiors.set(place.id, makeInterior(place.id, () => {
+          if (room?.id === place.id && !document.hidden) draw(false);
+        }));
+        interiorArms.set(place.id, cameraArm([
+          { x: 0, z: -6.7, width: 14, depth: .38, height: 5.1 },
+          ...rooms[place.id].furniture.map(item => ({ ...item, height: item.cameraHeight })),
+        ].map(cameraBox)));
+      }
       activeScene = interiors.get(place.id);
       activeScene.add(player, shadow);
       shadow.material.color.set('#98735a');
       room = place;
+      zoom = zoomTarget();
       player.position.set(interiorSpawn.x, .025, interiorSpawn.z);
       player.rotation.y = Math.PI;
       yaw = 0;
@@ -499,6 +544,7 @@ export function createWorld(canvas, container, onFrame, reducedMotion) {
     exit() {
       if (!room) return;
       room = undefined;
+      zoom = zoomTarget();
       activeScene = scene;
       scene.add(player, shadow);
       shadow.material.color.set(colors.shadow);

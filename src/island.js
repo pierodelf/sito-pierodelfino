@@ -29,7 +29,7 @@ export const zones = [
   { name: 'Belvedere', symbol: '△', x: -23, z: -15, height: 2.1 },
 ];
 export const hillTrail = [[-20, 2], [-25, -3], [-28, -8], [-26.5, -12.5], [-23, -15]];
-const chapel = { x: -20, z: -.85, width: 6.7, depth: 4.2 };
+export const chapel = { x: -20, z: -.85, width: 6.7, depth: 4.2 };
 const landObstacles = [
   ...places,
   chapel,

@@ -27,9 +27,9 @@ export function makeInterior(id, redraw) {
   const partitions = new Map([scene, front, left, right].map(group => [group, new Map()]));
   scene.add(front, left, right);
   scene.userData.cutaway = camera => {
-    front.visible = camera.position.z < 6.4;
-    left.visible = camera.position.x > -6.72;
-    right.visible = camera.position.x < 6.72;
+    front.visible = camera.position.z < 6.19;
+    left.visible = camera.position.x > -6.49;
+    right.visible = camera.position.x < 6.49;
   };
   let batchGroup = scene;
   function part(shape, color, x, y, z, sx, sy, sz, yaw = 0, tilt = 0) {

@@ -66,9 +66,9 @@ let dialogTrigger;
 let joystickPointer;
 let joystickX = 0;
 let joystickZ = 0;
-let lookPointer;
-let lookX = 0;
-let lookY = 0;
+const lookPointers = new Map();
+const zoomStep = .11;
+let gestureScale = 1;
 
 function showClassicView() {
   showIsland = false;
@@ -172,7 +172,7 @@ function resetJoystick() {
 function stopMotion() {
   keys.clear();
   resetJoystick();
-  lookPointer = undefined;
+  lookPointers.clear();
   updateMovement();
 }
 
@@ -281,7 +281,10 @@ function canPlay() {
 
 window.addEventListener('keydown', event => {
   if (!canPlay() || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
-  if (directions.has(event.code)) {
+  if (scene.contains(document.activeElement) && ['+', '=', '-', '−'].includes(event.key)) {
+    event.preventDefault();
+    world.zoomBy(event.key === '+' || event.key === '=' ? -zoomStep : zoomStep);
+  } else if (directions.has(event.code)) {
     event.preventDefault();
     keys.add(event.code);
     updateMovement();
@@ -326,23 +329,51 @@ joystick.addEventListener('lostpointercapture', event => {
 });
 
 canvas.addEventListener('pointerdown', event => {
-  if (!canPlay() || lookPointer !== undefined || event.button !== 0) return;
-  lookPointer = event.pointerId;
-  lookX = event.clientX;
-  lookY = event.clientY;
+  if (!canPlay() || event.button !== 0 || lookPointers.size >= 2 ||
+    (lookPointers.size && event.pointerType !== 'touch')) return;
+  scene.focus({ preventScroll: true });
+  lookPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
   canvas.setPointerCapture(event.pointerId);
 });
 canvas.addEventListener('pointermove', event => {
-  if (!canPlay() || lookPointer !== event.pointerId) return;
-  world.look((lookX - event.clientX) * .007, (event.clientY - lookY) * .025);
-  lookX = event.clientX;
-  lookY = event.clientY;
+  const previous = lookPointers.get(event.pointerId);
+  if (!canPlay() || !previous) return;
+  const next = { x: event.clientX, y: event.clientY };
+  lookPointers.set(event.pointerId, next);
+  if (lookPointers.size === 1) {
+    world.look((previous.x - next.x) * .007, (next.y - previous.y) * .025);
+  } else {
+    const other = [...lookPointers.values()].find(point => point !== next);
+    const before = Math.hypot(previous.x - other.x, previous.y - other.y);
+    const after = Math.hypot(next.x - other.x, next.y - other.y);
+    if (before > 3 && after > 3) world.zoomBy(Math.log(before / after) * .6);
+  }
 });
 canvas.addEventListener('lostpointercapture', event => {
-  if (event.pointerId === lookPointer) lookPointer = undefined;
+  lookPointers.delete(event.pointerId);
+});
+canvas.addEventListener('wheel', event => {
+  if (!canPlay() || !scene.contains(document.activeElement) || event.metaKey) return;
+  event.preventDefault();
+  const pixels = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? canvas.clientHeight : 1);
+  world.zoomBy(Math.max(-.24, Math.min(.24, pixels * (event.ctrlKey ? .006 : .0015))));
+}, { passive: false });
+canvas.addEventListener('gesturestart', event => {
+  if (!canPlay() || !scene.contains(document.activeElement) || lookPointers.size > 1) return;
+  event.preventDefault();
+  gestureScale = event.scale || 1;
+});
+canvas.addEventListener('gesturechange', event => {
+  if (!canPlay() || !scene.contains(document.activeElement) || lookPointers.size > 1 || event.scale <= 0) return;
+  event.preventDefault();
+  world.zoomBy(Math.log(gestureScale / event.scale) * .6);
+  gestureScale = event.scale;
 });
 canvas.addEventListener('webglcontextlost', failWorld);
 document.querySelectorAll('[data-look]').forEach(button => button.addEventListener('click', () => world?.look(Number(button.dataset.look) * Math.PI / 8)));
+document.querySelectorAll('[data-zoom]').forEach(button => button.addEventListener('click', () => {
+  if (canPlay()) world.zoomBy(Number(button.dataset.zoom) * zoomStep);
+}));
 if (typeof panel.showModal === 'function' && typeof ResizeObserver === 'function') {
   returnButton.hidden = false;
   window.addEventListener('hashchange', () => {

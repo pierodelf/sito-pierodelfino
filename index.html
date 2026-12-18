@@ -47,6 +47,10 @@
                 <button type="button" data-look="-1" aria-label="Ruota la visuale a sinistra">↶</button>
                 <button type="button" data-look="1" aria-label="Ruota la visuale a destra">↷</button>
               </div>
+              <div class="zoom-buttons" role="group" aria-label="Zoom della visuale">
+                <button type="button" data-zoom="-1" aria-label="Zoom +, avvicina">+</button>
+                <button type="button" data-zoom="1" aria-label="Zoom −, allontana">−</button>
+              </div>
               <button type="button" class="near-button" id="near-button" hidden></button>
               <button type="button" class="scene-action" id="exit-room" hidden><span aria-hidden="true">↪</span> Esci dal locale</button>
             </div>
@@ -71,7 +75,7 @@
         <div class="field-guide">
           <div class="help-copy">
             <p class="eyebrow">GUIDA DI BORDO</p>
-            <p><span class="desktop-help"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> o frecce per muoverti · trascina per ruotare · <kbd>E</kbd> per entrare e interagire · <kbd>Esc</kbd> per uscire</span><span class="touch-help">Muoviti con il joystick, trascina per ruotare e tocca il pulsante che compare vicino alle porte e agli oggetti.</span></p>
+            <p><span class="desktop-help"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> o frecce per muoverti · trascina per ruotare · con la visuale attiva, usa la rotella, il trackpad o <kbd>+</kbd>/<kbd>−</kbd> per lo zoom · <kbd>E</kbd> per entrare e interagire · <kbd>Esc</kbd> per uscire</span><span class="touch-help">Muoviti con il joystick, trascina per ruotare e usa due dita o i pulsanti + e − per lo zoom. Tocca il pulsante vicino a porte e oggetti per interagire.</span></p>
             <p>Dal punto di partenza, a sud trovi il mercato delle spezie, la taverna e il molo dei velieri. La spiaggia è a est, la piazza a ovest. Dalla piazza, segui il sentiero a nord-ovest per il belvedere.</p>
           </div>
           <nav class="destinations" aria-label="Accesso diretto alle tappe">
