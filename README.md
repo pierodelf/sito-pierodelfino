@@ -17,6 +17,8 @@ Per lo zoom usa i pulsanti + e −, due dita sulla visuale o, con la visuale att
 
 Le cinque tappe sono accessibili direttamente dalla guida di bordo e dalla versione classica. Quest’ultima funziona anche senza JavaScript e si apre per impostazione predefinita con la preferenza di movimento ridotto.
 
+Su mobile, «Esplora l’isola» carica la scena 3D. Tocca e trascina a sinistra per il joystick, trascina a destra per ruotare e usa «?» per la guida. «Mappa» mostra o nasconde la minimappa. Alle porte usa il pulsante in basso a destra oppure tocca due volte lo scenario sul lato destro. Vedi anche l’[audit mobile](docs/mobile-audit.md).
+
 Il borgo è un porto mediterraneo immaginario all’epoca dei pirati. A sud trovi il mercato delle spezie, la taverna, il fortino e tre velieri all’ormeggio. Al mercato si contratta, passano facchini e le guardie inseguono un borseggiatore. Avvicinati per leggere le grida dei mercanti e i consigli su alcune tappe. «Animazioni ambientali» ferma anche i movimenti degli abitanti. Restano esplorabili la spiaggia, la piazza e il belvedere.
 
 Il mercato si allarga con nuove merci, una chiromante, un suonatore, un giocoliere e un’asta. Dalla spiaggia a est o dall’uliveto a ovest, segui la costa fino alle passerelle dei due trabocchi, ispirati a quelli abruzzesi. Verso nord trovi la cala del relitto e la torre in rovina; a nord-est, il vigneto terrazzato e il mulino.

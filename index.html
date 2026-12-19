@@ -2,7 +2,7 @@
 <html lang="it">
   <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>Realizzazione siti web a Cagliari | Piero Delfino</title>
     <meta name="description" content="Siti WordPress ed e-commerce su misura a Cagliari. Con Piero Delfino hai un unico referente per preventivo, sviluppo, SEO locale e assistenza.">
     <meta property="og:type" content="website">
@@ -32,13 +32,13 @@
         <div class="shell" id="shell">
           <div class="scene" id="scene" role="region" tabindex="-1" aria-label="Scenario dell’isola">
             <canvas id="world" aria-hidden="true"></canvas>
-            <p id="loading" class="loading" role="status">Preparazione dell’isola…</p>
+            <p id="loading" class="loading" role="status" hidden>Preparazione dell’isola…</p>
             <div class="world-tag"><span aria-hidden="true"></span> <b id="world-location">PORTO 01 / SARDEGNA</b></div>
             <p class="sr-only" id="room-status" role="status"></p>
             <div class="scene-actions">
-              <button type="button" class="scene-action" id="ambient" aria-pressed="true">Animazioni ambientali</button>
-              <button type="button" class="scene-action" id="labels-toggle" aria-pressed="true" aria-keyshortcuts="L">Etichette</button>
-              <button type="button" class="scene-action" id="exit-room" hidden><span aria-hidden="true">↪</span> Esci dal locale</button>
+              <button type="button" class="scene-action" id="ambient" aria-pressed="true"><span class="control-icon" aria-hidden="true">≈</span><span class="control-copy">Animazioni ambientali</span></button>
+              <button type="button" class="scene-action" id="labels-toggle" aria-pressed="true" aria-keyshortcuts="L"><span class="control-icon" aria-hidden="true">Aa</span><span class="control-copy">Etichette</span></button>
+              <button type="button" class="scene-action" id="exit-room" hidden><span aria-hidden="true">↪</span> <span class="control-copy">Esci dal locale</span></button>
             </div>
             <div id="markers" aria-hidden="true"></div>
             <p id="villager-hint" class="villager-hint" aria-hidden="true" hidden></p>
@@ -46,6 +46,11 @@
               <span>N</span><b id="compass-needle">↑</b>
             </div>
             <div class="game-controls" id="game-controls" hidden>
+              <div class="game-nav">
+                <a class="classic-link" href="#versione-classica">Versione classica</a>
+                <button type="button" id="help-toggle" aria-label="Guida di bordo">?</button>
+                <button type="button" id="map-toggle" aria-pressed="true" aria-controls="minimap">Mappa</button>
+              </div>
               <div class="joystick" id="joystick" aria-hidden="true"><div id="stick"></div></div>
               <div class="look-buttons" role="group" aria-label="Ruota la visuale">
                 <button type="button" data-look="-1" aria-label="Ruota la visuale a sinistra">↶</button>
@@ -79,7 +84,7 @@
         <div class="field-guide">
           <div class="help-copy">
             <p class="eyebrow">GUIDA DI BORDO</p>
-            <p><span class="desktop-help"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> o frecce per muoverti · trascina per ruotare · con la visuale attiva, usa la rotella, il trackpad o <kbd>+</kbd>/<kbd>−</kbd> per lo zoom e <kbd>L</kbd> per mostrare o nascondere le etichette · <kbd>E</kbd> per entrare e interagire · <kbd>Esc</kbd> per uscire</span><span class="touch-help">Muoviti con il joystick, trascina per ruotare e usa due dita o i pulsanti + e − per lo zoom. Tocca il pulsante vicino a porte e oggetti per interagire. Usa «Etichette» per mostrare o nascondere i nomi nello scenario.</span></p>
+            <p><span class="desktop-help"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> o frecce per muoverti · trascina per ruotare · con la visuale attiva, usa la rotella, il trackpad o <kbd>+</kbd>/<kbd>−</kbd> per lo zoom e <kbd>L</kbd> per mostrare o nascondere le etichette · <kbd>E</kbd> per entrare e interagire · <kbd>Esc</kbd> per uscire</span><span class="touch-help">Tocca a sinistra e trascina il joystick per muoverti; trascina a destra per ruotare. Usa due dita o i pulsanti + e − per lo zoom. Per interagire usa il pulsante in basso a destra o, vicino a una porta, tocca due volte lo scenario a destra. «Aa» mostra o nasconde le etichette.</span></p>
             <p>A ovest, tra le case basse ispirate a San Salvatore di Sinis, cerca i cartelli nella piazza sterrata, vicino alla chiesetta e alla fontana. L’osteria è poco a sud-ovest della piazza; la taverna, con l’insegna «Saloon», è sul lato ovest del mercato. Puoi entrare in entrambe dalla porta.</p>
             <p>A sud trovi il mercato e il molo dei velieri. A est, oltre il cantiere navale e la spiaggia, puoi percorrere la passerella del Trabocco delle Vele. Il Trabocco degli Ulivi è a ovest, oltre la piazza e l’uliveto.</p>
             <p>Dal belvedere a nord-ovest, prosegui verso nord-est per il Nuraghe del Colle, le capanne e il pozzo sacro. Un secondo nuraghe e una tomba dei giganti si trovano a est, a nord del cantiere navale. La cala del relitto è a nord; vigneto e mulino sono a nord-est.</p>
@@ -194,6 +199,13 @@
       </div>
       <h2 id="panel-title"></h2>
       <div id="panel-content"></div>
+    </dialog>
+    <dialog id="help" aria-labelledby="help-title">
+      <div class="panel-bar">
+        <h2 id="help-title">Guida di bordo</h2>
+        <form method="dialog"><button class="panel-close" autofocus>Chiudi <span aria-hidden="true">×</span></button></form>
+      </div>
+      <div id="help-content"></div>
     </dialog>
     <script type="module" src="/src/main.js"></script>
   </body>

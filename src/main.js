@@ -1,5 +1,6 @@
 import { coastPoint, destinations, pier, scenicMarkers, shoreRadii, trabocchi, traboccoPoint, zones } from './island.js';
 import { bindSceneLabels } from './labels.js';
+import { compactScene, sceneQuality } from './quality.js';
 
 const get = id => document.getElementById(id);
 const experience = get('experience');
@@ -9,6 +10,9 @@ const canvas = get('world');
 const start = get('start');
 const returnButton = get('return');
 const panel = get('panel');
+const help = get('help');
+const helpButton = get('help-toggle');
+const mapButton = get('map-toggle');
 const nearButton = get('near-button');
 const exitButton = get('exit-room');
 const ambientButton = get('ambient');
@@ -19,6 +23,9 @@ const doorFade = get('door-fade');
 const joystick = get('joystick');
 const stick = get('stick');
 const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const compact = window.matchMedia(compactScene);
+const helpContent = document.querySelector('.field-guide').cloneNode(true);
+get('help-content').append(...helpContent.children);
 const svg = 'http://www.w3.org/2000/svg';
 const mapPlayer = get('map-player');
 const compassNeedle = get('compass-needle');
@@ -69,12 +76,13 @@ let currentRoom;
 let currentTarget;
 let transitioning = false;
 let dialogTrigger;
-let joystickPointer;
+let mapShown = true;
 let joystickX = 0;
 let joystickZ = 0;
 const lookPointers = new Map();
 const zoomStep = .11;
 let gestureScale = 1;
+let doorTap;
 
 bindSceneLabels(scene, get('labels-toggle'), markers);
 
@@ -120,7 +128,8 @@ function displayFrame({ x, z, yaw, room, target, projections, speech }) {
     scene.setAttribute('aria-label', room ? `Interno: ${room.room}` : 'Scenario dell’isola');
     exitButton.hidden = !room;
     ambientButton.hidden = Boolean(room);
-    minimap.hidden = Boolean(room);
+    minimap.hidden = Boolean(room) || !mapShown;
+    mapButton.hidden = Boolean(room);
     currentRoom = room;
   }
   if (!room) mapPlayer.setAttribute('transform', `translate(${mapX(x)} ${mapY(z)}) rotate(${yaw * -180 / Math.PI})`);
@@ -142,22 +151,43 @@ function failWorld() {
   if (hadFocus) classic.focus();
 }
 
-async function enterIsland(focus = false) {
+function enterIsland(focus = false) {
   showIsland = true;
   experience.hidden = false;
   classic.hidden = true;
+  if (!world && compact.matches) {
+    start.disabled = false;
+    if (focus) start.focus();
+    return;
+  }
+  loadWorld(focus);
+}
+
+async function loadWorld(focus, fromStart = false) {
+  if (world) {
+    world.pause(false);
+    if (focus) (playing ? scene : start).focus();
+    return true;
+  }
+  start.disabled = true;
+  get('loading').hidden = false;
   try {
     loading ??= import('./world.js');
     const { createWorld } = await loading;
     if (!showIsland) return;
-    world ??= createWorld(canvas, scene, displayFrame, motion);
+    world ??= createWorld(canvas, scene, displayFrame, motion, sceneQuality({
+      compact: compact.matches, width: screen.width, height: screen.height,
+      threads: navigator.hardwareConcurrency, memory: navigator.deviceMemory, dpr: window.devicePixelRatio,
+    }));
     world.setAmbient(ambientEnabled);
     world.pause(false);
     start.disabled = false;
     get('loading').hidden = true;
     if (focus) (playing ? scene : start).focus();
+    return true;
   } catch {
     failWorld();
+    if (fromStart) classic.focus();
   }
 }
 
@@ -172,8 +202,8 @@ function updateMovement() {
 }
 
 function resetJoystick() {
-  joystickPointer = undefined;
   joystickX = joystickZ = 0;
+  joystick.classList.remove('active');
   stick.style.transform = '';
 }
 
@@ -181,6 +211,7 @@ function stopMotion() {
   keys.clear();
   resetJoystick();
   lookPointers.clear();
+  doorTap = undefined;
   updateMovement();
 }
 
@@ -208,9 +239,25 @@ function openPanel(id, trigger, project) {
 }
 
 panel.addEventListener('close', () => {
-  if (showIsland && !transitioning) world?.pause(false);
+  if (showIsland && !transitioning && !help.open) world?.pause(false);
   const target = dialogTrigger && !dialogTrigger.hidden ? dialogTrigger : scene;
   target.focus({ preventScroll: true });
+});
+
+helpButton.addEventListener('click', () => {
+  if (!canPlay()) return;
+  stopMotion();
+  world.pause(true);
+  help.showModal();
+});
+help.addEventListener('close', () => {
+  if (showIsland && !transitioning && !panel.open) world?.pause(false);
+  helpButton.focus({ preventScroll: true });
+});
+mapButton.addEventListener('click', () => {
+  mapShown = !mapShown;
+  minimap.hidden = !mapShown || Boolean(currentRoom);
+  mapButton.setAttribute('aria-pressed', String(mapShown));
 });
 
 async function doorway(place) {
@@ -232,7 +279,7 @@ async function doorway(place) {
     await uncover.finished;
   }
   transitioning = false;
-  if (showIsland && !panel.open) world?.pause(false);
+  if (showIsland && !panel.open && !help.open) world?.pause(false);
 }
 
 function interact(trigger) {
@@ -245,7 +292,10 @@ function interact(trigger) {
 document.querySelectorAll('.destinations a').forEach(link => link.addEventListener('click', event => {
   if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   event.preventDefault();
-  openPanel(link.hash.slice(1), link);
+  if (help.open) {
+    help.addEventListener('close', () => openPanel(link.hash.slice(1), helpButton), { once: true });
+    help.close();
+  } else openPanel(link.hash.slice(1), link);
 }));
 nearButton.addEventListener('click', () => interact(nearButton));
 exitButton.addEventListener('click', () => doorway());
@@ -263,14 +313,14 @@ ambientButton.addEventListener('click', () => {
 motion.addEventListener('change', showAnimationPreference);
 showAnimationPreference();
 
-start.addEventListener('click', () => {
-  if (!world) return;
+start.addEventListener('click', async () => {
+  if (!await loadWorld(false, true) || !showIsland) return;
   playing = true;
   get('intro').hidden = true;
   controls.hidden = false;
   get('shell').classList.add('playing');
   world.play();
-  scene.focus();
+  scene.focus({ preventScroll: true });
 });
 document.querySelectorAll('.classic-link, .skip-link').forEach(link => link.addEventListener('click', event => {
   if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -284,11 +334,11 @@ returnButton.addEventListener('click', () => {
 });
 
 function canPlay() {
-  return playing && showIsland && !transitioning && !panel.open && !document.hidden;
+  return playing && showIsland && !transitioning && !panel.open && !help.open && !document.hidden;
 }
 
 window.addEventListener('keydown', event => {
-  if (!canPlay() || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+  if (!canPlay() || !scene.contains(document.activeElement) || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
   if (scene.contains(document.activeElement) && ['+', '=', '-', '−'].includes(event.key)) {
     event.preventDefault();
     world.zoomBy(event.key === '+' || event.key === '=' ? -zoomStep : zoomStep);
@@ -310,56 +360,85 @@ window.addEventListener('keyup', event => {
 window.addEventListener('blur', stopMotion);
 document.addEventListener('visibilitychange', () => { if (document.hidden) stopMotion(); });
 
-function updateJoystick(event) {
-  const rect = joystick.getBoundingClientRect();
-  const radius = rect.width * .32;
-  const x = (event.clientX - (rect.left + rect.width / 2)) / radius;
-  const z = (event.clientY - (rect.top + rect.height / 2)) / radius;
+function updateJoystick(point, x, z) {
+  const radius = joystick.offsetWidth * .32;
+  x = (x - point.startX) / radius;
+  z = (z - point.startY) / radius;
   const scale = Math.max(1, Math.hypot(x, z));
   joystickX = x / scale;
   joystickZ = z / scale;
   stick.style.transform = `translate(${joystickX * radius}px, ${joystickZ * radius}px)`;
   updateMovement();
 }
-joystick.addEventListener('pointerdown', event => {
-  if (!canPlay() || joystickPointer !== undefined) return;
-  joystickPointer = event.pointerId;
-  joystick.setPointerCapture(event.pointerId);
-  updateJoystick(event);
-});
-joystick.addEventListener('pointermove', event => {
-  if (canPlay() && joystickPointer === event.pointerId) updateJoystick(event);
-});
-joystick.addEventListener('lostpointercapture', event => {
-  if (joystickPointer !== event.pointerId) return;
-  resetJoystick();
-  updateMovement();
-});
 
 canvas.addEventListener('pointerdown', event => {
   if (!canPlay() || event.button !== 0 || lookPointers.size >= 2 ||
-    (lookPointers.size && event.pointerType !== 'touch')) return;
+    (lookPointers.size && (event.pointerType !== 'touch' || [...lookPointers.values()][0].type !== 'touch'))) return;
   scene.focus({ preventScroll: true });
-  lookPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  const rect = canvas.getBoundingClientRect();
+  const x = event.clientX, y = event.clientY;
+  const left = event.pointerType === 'touch' && x - rect.left < rect.width / 2;
+  const point = { x, y, startX: x, startY: y, type: event.pointerType, left, moved: false,
+    startTime: event.timeStamp, target: currentTarget };
+  if (lookPointers.size) {
+    for (const other of lookPointers.values()) other.multitouch = true;
+    point.multitouch = true;
+    doorTap = undefined;
+    resetJoystick();
+    updateMovement();
+  } else if (left) {
+    doorTap = undefined;
+    joystick.style.left = `${x - rect.left}px`;
+    joystick.style.top = `${y - rect.top}px`;
+    joystick.classList.add('active');
+  }
+  lookPointers.set(event.pointerId, point);
   canvas.setPointerCapture(event.pointerId);
 });
 canvas.addEventListener('pointermove', event => {
-  const previous = lookPointers.get(event.pointerId);
-  if (!canPlay() || !previous) return;
-  const next = { x: event.clientX, y: event.clientY };
-  lookPointers.set(event.pointerId, next);
-  if (lookPointers.size === 1) {
-    world.look((previous.x - next.x) * .007, (next.y - previous.y) * .025);
-  } else {
-    const other = [...lookPointers.values()].find(point => point !== next);
-    const before = Math.hypot(previous.x - other.x, previous.y - other.y);
-    const after = Math.hypot(next.x - other.x, next.y - other.y);
-    if (before > 3 && after > 3) world.zoomBy(Math.log(before / after) * .6);
+  const point = lookPointers.get(event.pointerId);
+  if (!canPlay() || !point) return;
+  const x = event.clientX, y = event.clientY;
+  if (Math.hypot(x - point.startX, y - point.startY) > 9) {
+    point.moved = true;
+    doorTap = undefined;
   }
+  if (lookPointers.size === 2) {
+    const other = [...lookPointers.values()].find(other => other !== point);
+    const before = Math.hypot(point.x - other.x, point.y - other.y);
+    const after = Math.hypot(x - other.x, y - other.y);
+    if (before > 3 && after > 3) world.zoomBy(Math.log(before / after) * .6);
+  } else if (point.multitouch) {
+    return;
+  } else if (point.left) {
+    if (joystick.classList.contains('active')) updateJoystick(point, x, y);
+  } else if (point.type !== 'touch' || point.moved) {
+    world.look((point.x - x) * .007, (y - point.y) * .025);
+  }
+  point.x = x;
+  point.y = y;
 });
-canvas.addEventListener('lostpointercapture', event => {
+function finishPointer(event) {
+  const point = lookPointers.get(event.pointerId);
+  if (!point) return;
   lookPointers.delete(event.pointerId);
-});
+  if (point.left) {
+    resetJoystick();
+    updateMovement();
+  }
+  if (event.type !== 'pointerup' || !canPlay() || point.left || point.type !== 'touch' || point.moved || point.multitouch ||
+      Math.hypot(event.clientX - point.startX, event.clientY - point.startY) > 9 ||
+      event.timeStamp - point.startTime > 210 || currentRoom || !currentTarget || currentTarget !== point.target) {
+    doorTap = undefined;
+    return;
+  }
+  const tap = { x: event.clientX, y: event.clientY, time: event.timeStamp, target: currentTarget };
+  if (doorTap?.target === tap.target && tap.time - doorTap.time <= 320 && Math.hypot(tap.x - doorTap.x, tap.y - doorTap.y) <= 24) {
+    doorTap = undefined;
+    interact(scene);
+  } else doorTap = tap;
+}
+for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(event, finishPointer);
 canvas.addEventListener('wheel', event => {
   if (!canPlay() || !scene.contains(document.activeElement) || event.metaKey) return;
   event.preventDefault();

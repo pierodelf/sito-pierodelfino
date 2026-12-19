@@ -124,13 +124,16 @@ button:disabled { cursor: wait; opacity: .65; }
 .scene-action { padding: .375rem .6rem; font-size: .75rem; }
 .scene-action[aria-pressed]::before { content: ''; display: inline-block; margin-right: .42em; width: .65em; height: .65em; border-radius: 50%; border: 1px solid #f4dba7; }
 .scene-action[aria-pressed="true"]::before { background: #f4dba7; }
+.game-nav, .control-icon { display: none; }
 .near-button:hover, .look-buttons button:hover, .zoom-buttons button:hover, .scene-action:hover { background: #3e5446; }
 .game-controls, .scene-actions { z-index: 1; }
 .door-fade { position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: 0; background: #182621; }
 .joystick {
-  display: none; position: absolute; left: 1rem; bottom: 1rem; place-items: center; width: 5.25rem; height: 5.25rem;
-  border: 2px solid var(--paper); background: #263029e8; border-radius: 50%; touch-action: none;
+  display: none; position: absolute; place-items: center; width: 5.25rem; height: 5.25rem;
+  border: 2px solid var(--paper); background: #263029e8; border-radius: 50%; transform: translate(-50%, -50%);
 }
+.game-controls .joystick { pointer-events: none; }
+.joystick.active { display: grid; }
 #stick { width: 2.05rem; height: 2.05rem; border-radius: 50%; background: var(--sand); pointer-events: none; }
 .field-guide {
   display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .65rem 1rem;
@@ -171,7 +174,6 @@ dialog::backdrop { background: #132524c9; }
 .panel-close:hover { background: #eae3d2; }
 
 @media (pointer: coarse) {
-  .joystick { display: grid; }
   .desktop-help { display: none; }
   .touch-help { display: inline; }
 }
@@ -190,4 +192,90 @@ dialog::backdrop { background: #132524c9; }
   .compass, .minimap { right: .65rem; }
   .scene-actions { right: .65rem; top: 3.6rem; }
   .minimap { bottom: .65rem; }
+}
+
+@media (max-width: 47rem), (hover: none) and (pointer: coarse) {
+  body:has(#experience:not([hidden]) .playing) { overflow: hidden; overscroll-behavior: none; }
+  body:has(#experience:not([hidden]) .playing) > :is(.masthead, .footer) { display: none; }
+  .masthead {
+    padding-top: max(.35rem, env(safe-area-inset-top));
+    padding-inline: max(.65rem, env(safe-area-inset-left)) max(.65rem, env(safe-area-inset-right));
+    min-height: 3.5rem;
+  }
+  #experience { padding: 0; }
+  #experience > .field-guide { display: none; }
+  .shell {
+    --hud-top: max(.5rem, env(safe-area-inset-top));
+    --hud-right: max(.5rem, env(safe-area-inset-right));
+    --hud-left: max(.5rem, env(safe-area-inset-left));
+    --hud-bottom: max(.5rem, env(safe-area-inset-bottom));
+    grid-template: 1fr / minmax(0, 1fr); min-height: 0; border-radius: 0;
+    height: calc(100dvh - 3.5rem - env(safe-area-inset-top));
+  }
+  .scene, .playing .scene, .intro { grid-area: 1 / 1; }
+  .scene, .playing .scene { height: auto; min-height: 0; }
+  .shell:not(.playing) .scene { background: var(--water) url('/isola-poster.webp') center center / cover no-repeat; }
+  .shell:not(.playing) #world { visibility: hidden; }
+  .shell:not(.playing) .scene > :is(.world-tag, .compass, .scene-actions, #markers), .shell:not(.playing) .minimap { display: none; }
+  .intro {
+    position: relative; z-index: 1; align-self: end; justify-self: start;
+    width: min(100%, 30rem); padding: 1.15rem 1.15rem calc(1rem + env(safe-area-inset-bottom));
+    background: linear-gradient(115deg, #253329, #253329ed); border-radius: 0 .8rem 0 0;
+  }
+  .intro h1 { font-size: clamp(2.35rem, 10vw, 4.3rem); }
+  .intro h1 em { display: inline; }
+  .intro-copy { max-width: 42ch; margin: .3rem 0 .85rem; font-size: .875rem; }
+  .intro-tip { display: none; }
+  #start { min-height: 52px; width: 100%; }
+  .playing { height: 100dvh; }
+  .playing .world-tag { left: var(--hud-left); top: calc(var(--hud-top) + 6rem); font-size: .66rem; }
+  .playing .compass { top: calc(var(--hud-top) + 6rem); right: var(--hud-right); }
+  .game-controls .game-nav {
+    display: flex; justify-content: flex-end; gap: .3rem; position: absolute;
+    top: var(--hud-top); right: var(--hud-right); left: var(--hud-left);
+    pointer-events: none;
+  }
+  .game-nav > * {
+    display: inline-grid; place-items: center; pointer-events: auto;
+    background: var(--ink); color: var(--paper); border: 1px solid var(--line); border-radius: .25rem;
+    padding: 0 .55rem; min-width: 44px; min-height: 44px; font-size: .78rem; font-weight: 700;
+    touch-action: manipulation;
+  }
+  .game-nav button[aria-pressed="false"] { background: #294747; }
+  .look-buttons, .zoom-buttons, .scene-actions { top: calc(var(--hud-top) + 3rem); gap: .3rem; }
+  .look-buttons { left: var(--hud-left); }
+  .zoom-buttons { left: calc(var(--hud-left) + 6.1rem); }
+  .scene-actions { right: var(--hud-right); }
+  .scene-action, .look-buttons button, .zoom-buttons button { min-width: 44px; min-height: 44px; touch-action: manipulation; }
+  .scene-action { padding: 0; font-size: 1rem; }
+  .scene-action .control-icon { display: inline; }
+  .scene-action .control-copy { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .scene-action[aria-pressed]::before { width: .32em; height: .32em; margin-right: .18em; }
+  .minimap { right: var(--hud-right); bottom: var(--hud-bottom); width: 3.75rem; padding: .14rem; pointer-events: none; }
+  .near-button {
+    left: auto; right: var(--hud-right); bottom: calc(var(--hud-bottom) + 4.1rem); transform: none;
+    max-width: min(51%, 15rem); min-height: 50px; touch-action: manipulation;
+  }
+  .joystick {
+    width: 4.7rem; height: 4.7rem; opacity: .92;
+  }
+  dialog {
+    position: fixed; inset: auto 0 0; margin: 0; width: 100%; max-width: none; max-height: min(84dvh, 42rem);
+    padding: 0 max(1rem, env(safe-area-inset-right)) calc(1rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+    border-radius: .85rem .85rem 0 0; overflow-y: auto; overscroll-behavior-y: contain; scroll-padding-top: 4.5rem;
+  }
+  .panel-bar { position: sticky; top: 0; min-height: 3.75rem; background: var(--paper); z-index: 1; }
+  .panel-close { min-width: 44px; min-height: 44px; }
+  #panel-title { font-size: clamp(1.8rem, 8vw, 3rem); }
+  #help-title { font-size: 1.2rem; margin: 0; }
+  #help-content .eyebrow { display: none; }
+  .classic { padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right)); }
+  .classic h1 { font-size: clamp(2.85rem, 11vw, 5rem); }
+}
+@media (orientation: landscape) and (hover: none) and (pointer: coarse) {
+  .intro { width: min(48%, 28rem); }
+  .intro h1 { font-size: clamp(2.15rem, 6vw, 3.4rem); }
+  .playing .world-tag { top: calc(var(--hud-top) + 3.6rem); left: calc(var(--hud-left) + 12.6rem); }
+  .playing .compass { top: calc(var(--hud-top) + 3rem); right: calc(var(--hud-right) + 6.2rem); }
+  .scene:has(#exit-room:not([hidden])) .compass { right: calc(var(--hud-right) + 9.2rem); }
 }

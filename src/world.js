@@ -12,6 +12,7 @@ import { chapel, coastPoint, destinations, doorstep, fort, groundHeight, hinterl
 import { makeWindmill, sculptHinterland } from './hinterland.js';
 import { makePlayer, makeVillagers } from './people.js';
 import { sculptNuraghi } from './nuraghi.js';
+import { resolutionController } from './quality.js';
 import { interiorSpawn, roomNearby, rooms, roomWalkable } from './rooms.js';
 import { makeSigns } from './signs.js';
 import { makeSharks } from './sharks.js';
@@ -286,16 +287,17 @@ function sculpt(scene) {
   };
 }
 
-export function createWorld(canvas, container, onFrame, reducedMotion) {
+export function createWorld(canvas, container, onFrame, reducedMotion, quality = { ceiling: Math.min(window.devicePixelRatio || 1, 1.5) }) {
   const renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'low-power' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  const resolution = resolutionController(quality);
+  renderer.setPixelRatio(quality.ceiling);
   const scene = new Scene();
   scene.background = new Color('#b9d9cf');
-  scene.fog = new Fog('#b9d9cf', 78, 210);
+  scene.fog = new Fog('#b9d9cf', quality.low ? 57 : 78, quality.low ? 163 : 210);
   const sun = new DirectionalLight('#fff0c8', 2.3);
   sun.position.set(-22, 42, 27);
   scene.add(new AmbientLight('#e5ebd7', 1.15), sun);
-  const camera = new PerspectiveCamera(43, 1, .08, 260);
+  const camera = new PerspectiveCamera(43, 1, .08, quality.low ? 180 : 260);
   const { player, pose } = makePlayer();
   const shadow = new Mesh(disk, new MeshLambertMaterial({ color: colors.shadow }));
   shadow.scale.set(.67, 1, .46);
@@ -305,11 +307,11 @@ export function createWorld(canvas, container, onFrame, reducedMotion) {
   makeLandscape(scene);
   const detailStones = sculpt(scene);
   makeSigns(scene);
-  const harbor = makeHarbor(scene);
+  const harbor = makeHarbor(scene, quality.low ? 4 : undefined);
   const fishing = makeTrabocchi(scene);
   const windmill = makeWindmill(scene);
-  const sharks = makeSharks(scene);
-  const villagers = makeVillagers(scene);
+  const sharks = makeSharks(scene, quality.low ? 2 : undefined);
+  const villagers = makeVillagers(scene, undefined, quality.low);
   let rowboat = harbor(0);
   const outdoorTargets = [...destinations, ...zones, ...scenicMarkers];
   const interiors = new Map();
@@ -366,6 +368,7 @@ export function createWorld(canvas, container, onFrame, reducedMotion) {
   }
 
   function draw(updateLabels = true) {
+    if (document.hidden) return;
     const x = player.position.x;
     const z = player.position.z;
     const ground = room ? 0 : groundHeight(x, z);
@@ -482,12 +485,29 @@ export function createWorld(canvas, container, onFrame, reducedMotion) {
       if (!room) rowboat = harbor(ambientTime);
       ambientFrame = time;
     }
-    if (moving || settling || repaintAmbient || zooming) draw(moving || settling || zooming || repaintAmbient);
+    if (moving || settling || repaintAmbient || zooming) {
+      if (quality.compact && renderTime) {
+        const ratio = resolution.sample(time - renderTime);
+        if (ratio !== renderer.getPixelRatio()) renderer.setPixelRatio(ratio);
+      }
+      renderTime = time;
+      draw();
+    }
     requestFrame();
-    if (!frame) previous = 0;
+    if (!frame) {
+      previous = renderTime = 0;
+      resolution.reset();
+    }
   }
 
-  function resize() {
+  let renderTime = 0;
+  let needsResize = false;
+  function resize(force = false) {
+    if (document.hidden || (paused && !force)) {
+      needsResize = true;
+      return;
+    }
+    needsResize = false;
     width = Math.max(1, container.clientWidth);
     height = Math.max(1, container.clientHeight);
     camera.aspect = width / height;
@@ -496,9 +516,18 @@ export function createWorld(canvas, container, onFrame, reducedMotion) {
     renderer.setSize(width, height, false);
     draw();
   }
-  const observer = new ResizeObserver(resize);
+  const observer = new ResizeObserver(() => resize());
   observer.observe(container);
-  const wake = () => requestFrame();
+  const wake = () => {
+    if (document.hidden) {
+      cancelAnimationFrame(frame);
+      frame = previous = renderTime = 0;
+      resolution.reset();
+      return;
+    }
+    if (needsResize && !paused) resize();
+    requestFrame();
+  };
   document.addEventListener('visibilitychange', wake);
   reducedMotion.addEventListener('change', wake);
   resize();
@@ -510,8 +539,12 @@ export function createWorld(canvas, container, onFrame, reducedMotion) {
       if (value) {
         cancelAnimationFrame(frame);
         frame = 0;
-        previous = 0;
-      } else requestFrame();
+        previous = renderTime = 0;
+        resolution.reset();
+      } else {
+        if (needsResize) resize();
+        requestFrame();
+      }
     },
     setAmbient(value) {
       ambient = value;
@@ -538,7 +571,10 @@ export function createWorld(canvas, container, onFrame, reducedMotion) {
       outside = { ...position, rotation: player.rotation.y, yaw, lift };
       if (!interiors.has(place.id)) {
         const interior = makeInterior(place.id, () => {
-          if (room?.id === place.id && !document.hidden) draw(false);
+          if (room?.id === place.id && !document.hidden) {
+            if (paused) needsResize = true;
+            else draw(false);
+          }
         });
         interiors.set(place.id, interior);
         if (place.id === 'osteria' || place.id === 'taverna') {
@@ -564,7 +600,7 @@ export function createWorld(canvas, container, onFrame, reducedMotion) {
       player.rotation.y = Math.PI;
       yaw = 0;
       lift = 5.85;
-      resize();
+      resize(true);
     },
     exit() {
       if (!room) return;
@@ -577,7 +613,7 @@ export function createWorld(canvas, container, onFrame, reducedMotion) {
       player.rotation.y = outside.rotation;
       yaw = outside.yaw;
       lift = outside.lift;
-      resize();
+      resize(true);
     },
     dispose() {
       observer.disconnect();

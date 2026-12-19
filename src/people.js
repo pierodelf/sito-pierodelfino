@@ -367,8 +367,8 @@ const cast = [
     hint: 'Vedi gli alberi storti oltre la cala? Gli squali girano al largo del galeone.' },
 ];
 
-export function makeVillagers(scene, indoorCast) {
-  const people = indoorCast ?? cast;
+export function makeVillagers(scene, indoorCast, lowDetail = false) {
+  const people = indoorCast ?? (lowDetail ? cast.filter((person, i) => person.hint || i % 2 === 0) : cast);
   const floorAt = indoorCast ? () => 0 : groundHeight;
   const batch = crowdBatch(people.length * 56 + 32);
   const hands = [[0, 0, 0], [0, 0, 0]], elbows = [[0, 0, 0], [0, 0, 0]];
@@ -443,7 +443,7 @@ export function makeVillagers(scene, indoorCast) {
       let y = floorAt(x, z) + .022 + (p.rise ?? 0);
       if (p.action === 'row') { x = rowboat.position.x; z = rowboat.position.z; y = rowboat.position.y + .16; }
       const distance = camera.position.distanceToSquared(actor.position.set(x, y, z));
-      if (playing && distance > 58 ** 2) continue;
+      if (playing && distance > (lowDetail ? 40 : 58) ** 2) continue;
       bounds.center.set(x, y + .98, z);
       if (!frustum.intersectsSphere(bounds)) continue;
       const far = !playing || distance >= 21 ** 2;

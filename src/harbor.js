@@ -131,8 +131,7 @@ function mooredBoats(scene) {
   });
 }
 
-function flock(scene) {
-  const total = 9;
+function flock(scene, total) {
   const birdBody = new IcosahedronGeometry(1);
   const wing = new BufferGeometry();
   wing.setAttribute('position', new Float32BufferAttribute([
@@ -181,11 +180,11 @@ function flock(scene) {
   };
 }
 
-export function makeHarbor(scene) {
+export function makeHarbor(scene, birdCount = 9) {
   const time = sea(scene);
   const boats = mooredBoats(scene);
   const sail = makeShips(scene);
-  const fly = flock(scene);
+  const fly = flock(scene, birdCount);
   const move = t => {
     time.value = t;
     for (const { boat, x, z, phase } of boats) {

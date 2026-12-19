@@ -99,7 +99,8 @@ const wake = model(tri => {
   }
 });
 
-export function makeSharks(scene) {
+export function makeSharks(scene, population = sharkRoutes.length) {
+  const routes = sharkRoutes.slice(0, population);
   const phase = { value: 0 };
   const skin = new ShaderMaterial({
     uniforms: { t: phase, waterTint: { value: new Color('#448a91') } },
@@ -137,7 +138,7 @@ export function makeSharks(scene) {
   });
   const foam = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
   const [bodies, distant, wakes] = [body, distantBody, wake].map((shape, i) => {
-    const mesh = new InstancedMesh(shape.clone(), i === 2 ? foam : skin, sharkRoutes.length);
+    const mesh = new InstancedMesh(shape.clone(), i === 2 ? foam : skin, routes.length);
     mesh.count = 0;
     mesh.frustumCulled = false;
     mesh.matrixAutoUpdate = false;
@@ -159,7 +160,7 @@ export function makeSharks(scene) {
     bodies.count = distant.count = wakes.count = 0;
     phase.value = time;
     let projected = false;
-    for (const route of sharkRoutes) {
+    for (const route of routes) {
       bounds.center.set(route.x, 0, route.z);
       bounds.radius = Math.max(route.rx, route.rz) + 2.5;
       if (camera.position.distanceToSquared(bounds.center) > 70 ** 2) continue;
