@@ -30,11 +30,12 @@ function sea(scene) {
   geometry.setAttribute('shoreEdge', new Float32BufferAttribute(edges, 1));
   const material = new ShaderMaterial({
     depthWrite: false,
+    transparent: true,
     uniforms: {
       t: { value: 0 },
-      deep: { value: new Color('#38868c') },
-      shallow: { value: new Color('#70c4b1') },
-      wake: { value: new Color('#d8e7ca') },
+      deep: { value: new Color('#158dcd') },
+      shallow: { value: new Color('#5cd6e7') },
+      wake: { value: new Color('#d5f8ff') },
       haze: { value: scene.background },
     },
     vertexShader: `
@@ -59,27 +60,19 @@ function sea(scene) {
       varying vec2 seaPoint;
       varying float depth;
       varying float edge;
-      float ripple(float x) {
-        float v = 1. - 4. * abs(fract(x * .15915494 + .25) - .5);
-        return v * (1.5 - .5 * v * v);
-      }
       void main() {
         vec2 p = seaPoint;
-        float waves = ripple(p.x * .91 + p.y * .29 - t * 1.5)
-          + .57 * ripple(p.y * 1.58 - p.x * .13 - t * 1.28);
-        float light = smoothstep(.72, 1.46, waves) * (.12 + .06 * ripple(p.x * .64 + t * .34));
+        vec2 tile = fract(p * .35);
+        vec2 edgeTile = min(tile, 1. - tile);
+        float seam = 1. - smoothstep(.014, .047, min(edgeTile.x, edgeTile.y));
+        float bevel = (1. - smoothstep(.028, .08, min(tile.x, tile.y))) * (1. - seam);
+        float grid = 1. - smoothstep(50., 116., depth);
         vec3 color = mix(shallow, deep, smoothstep(-.02, .56, edge));
-        float foam = 0.;
-        if (abs(edge) < .14) {
-          float angle = atan(p.y / (p.y > 0. ? 34. : 43.), p.x / 47.);
-          float broken = .66 + .34 * sin(angle * 59. + 2. * sin(angle * 21.) + t * .93);
-          float nearFoam = 1. - smoothstep(.012, .034, abs(edge - .018 - .013 * sin(angle * 12. + t * 1.25)));
-          float surf = 1. - smoothstep(.005, .017, abs(edge - .085 - .027 * sin(angle * 7. - t * 1.10)));
-          foam = (nearFoam * .94 + surf * .39) * broken;
-        }
-        color = mix(color, wake, clamp(light + foam * (1. - light), 0., 1.));
+        color *= 1. - (.23 * seam + .08 * mod(dot(floor(p * .35), vec2(1.)), 2.)) * grid;
+        float glint = .08 * sin(p.x * .17 + p.y * .29 - t * .9) + .1;
+        color = mix(color, wake, glint + .24 * bevel * grid);
         color = mix(color, haze, smoothstep(78., 210., depth));
-        gl_FragColor = vec4(color, 1.);
+        gl_FragColor = vec4(color, mix(.87, 1., smoothstep(18., 108., depth)));
         #include <colorspace_fragment>
       }`,
   });

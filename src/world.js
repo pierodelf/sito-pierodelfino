@@ -1,10 +1,10 @@
 import {
   AmbientLight, BoxGeometry, BufferGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry,
   DirectionalLight, Float32BufferAttribute, Fog, IcosahedronGeometry, InstancedMesh, Mesh,
-  MeshLambertMaterial, Object3D, PerspectiveCamera, Scene, TorusGeometry, Vector3, WebGLRenderer,
+  MeshLambertMaterial, MeshPhongMaterial, Object3D, PerspectiveCamera, Scene, TorusGeometry, Vector3, WebGLRenderer,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
+import { makeBuildingSigns, signMount } from './building-signs.js';
 import { cameraArm, cameraBox, clampZoom, defaultZoom, zoomRange } from './camera.js';
 import { makeHarbor } from './harbor.js';
 import { makeInterior } from './interior.js';
@@ -30,9 +30,8 @@ const cone = new ConeGeometry(1, 1, 7);
 const ridge = new CylinderGeometry(1, 1, 1, 3).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2);
 const arch = round.clone().rotateX(Math.PI / 2);
 const ring = new TorusGeometry(1, .17, 6, 16);
-const masonry = new ConvexGeometry([-.5, .5].flatMap((y, i) =>
-  [[-.49, -.24], [-.25, -.49], [.45, -.39], [.46, .31], [.19, .47], [-.47, .33]]
-    .map(([x, z], j) => new Vector3(x * (1 - i * .12), y + .054 * Math.sin(j * 4 + i), z * (1 - i * .14)))));
+const studShape = new CylinderGeometry(1, 1, 1, 8, 1, true);
+const studTop = new CircleGeometry(1, 8).rotateX(-Math.PI / 2);
 const colors = {
   ivory: '#f2e0b9', red: '#bc5440', green: '#385744', dark: '#30483e', teal: '#417875',
   wood: '#694d3a', path: '#e1c48b', stone: '#898b71', shadow: '#8a9065',
@@ -47,8 +46,8 @@ function randomizer() {
 }
 
 function makeLandscape(scene) {
-  const rings = Array.from({ length: 21 }, (_, i) => [i * .043, 0, i < 12 ? '#a6af72' : '#a0ab6e']);
-  rings.push([.90, 0, '#e6ca96'], [1.025, -.32, '#ebce97']);
+  const rings = Array.from({ length: 21 }, (_, i) => [i * .043, 0, i < 12 ? '#6baa40' : '#7bb547']);
+  rings.push([.90, 0, '#ebcc79'], [1.025, -.32, '#f4d68b']);
   const sectors = 64;
   const points = rings.map(([fraction, y]) => Array.from({ length: sectors }, (_, i) => {
     const p = coastPoint(i * 2 * Math.PI / sectors, fraction);
@@ -74,13 +73,32 @@ function makeLandscape(scene) {
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
   geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
   geometry.computeVertexNormals();
-  scene.add(new Mesh(geometry, new MeshLambertMaterial({ vertexColors: true })));
+  const material = new MeshLambertMaterial({ vertexColors: true });
+  material.onBeforeCompile = shader => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 platePoint;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nplatePoint = position.xz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 platePoint;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        vec2 p = platePoint * 1.35;
+        vec2 stud = fract(p) - .5;
+        vec2 plate = fract(p * .25);
+        vec2 edge = min(plate, 1. - plate);
+        float seam = 1. - smoothstep(.006, .017, min(edge.x, edge.y));
+        float dome = 1. - smoothstep(.077, .097, dot(stud, stud));
+        float shadow = 1. - smoothstep(.082, .118, dot(stud - vec2(.05, .07), stud - vec2(.05, .07)));
+        float near = 1. - smoothstep(27., 68., gl_FragCoord.z / gl_FragCoord.w);
+        diffuseColor.rgb *= 1. + near * (dome * (.20 - dot(stud, vec2(.45))) - shadow * .20 - seam * .24);
+      `);
+  };
+  scene.add(new Mesh(geometry, material));
 }
 
 function sculpt(scene) {
   const random = randomizer();
   const batches = new Map();
-  const staticMaterial = new MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  const staticMaterial = new MeshPhongMaterial({ vertexColors: true, shininess: 38, specular: '#292929' });
   const staticColor = new Color();
   const staticIdentity = new Object3D().matrix;
   function batch(shape, matrix, color, x, z) {
@@ -103,6 +121,11 @@ function sculpt(scene) {
     batch(shape, mesh.matrix, color, x, z);
   }
   const block = (...args) => piece(box, ...args);
+  function stud(color, x, y, z, radius) {
+    const height = radius * .39;
+    piece(studShape, color, x, y + height / 2, z, radius, height, radius);
+    piece(studTop, color, x, y + height, z, radius, 1, radius);
+  }
   const slab = (color, x, z, sx, sz, yaw = 0, y = .025) => piece(disk, color, x, y, z, sx, 1, sz, yaw);
   function path(ax, az, bx, bz, width) {
     const length = Math.hypot(bx - ax, bz - az);
@@ -125,23 +148,35 @@ function sculpt(scene) {
   function cypress(x, z, h) {
     slab(colors.shadow, x + .35, z - .14, .55 * h, .25 * h, -.35, .009);
     block(colors.wood, x, h * .19, z, .16 * h, .38 * h, .16 * h);
-    piece(foliage, '#52774e', x, h * .66, z, h * .23, h * .65, h * .22, random() * 6);
-    piece(rock, '#6b8957', x - h * .07, h * .8, z + h * .04, h * .155, h * .44, h * .15);
+    const yaw = random() * .14;
+    for (let row = 0; row < 3; row++) {
+      const size = h * (.38 - row * .083);
+      block(['#258646', '#36a341', '#57ba49'][row], x, h * (.44 + row * .19), z, size, h * .184, size, yaw);
+    }
+    stud('#57ba49', x, h * .912, z, h * .078);
   }
   function palm(x, z, h, side = 1) {
     slab(colors.shadow, x + .55, z - .32, h * .65, h * .24, -.5, .012);
     piece(round, '#886247', x + .15 * side, h * .46, z, .12 * h, .98 * h, .12 * h, 0, -.13 * side);
     for (let j = 0; j < 7; j++) {
       const angle = j * 2 * Math.PI / 7;
-      piece(rock, j % 2 ? '#58834e' : '#729b56', x + .3 * side + Math.cos(angle) * h * .37, h, z + Math.sin(angle) * h * .37, h * .54, h * .11, h * .17, -angle);
+      block(j % 2 ? '#239649' : '#60b344', x + .3 * side + Math.cos(angle) * h * .37, h, z + Math.sin(angle) * h * .37, h * .54, h * .065, h * .17, -angle);
     }
   }
   for (const [x, z, h] of [[-15, 5, 2.6], [-6, 2, 2.2], [-16, -3, 3.25], [-14, -4, 2.4], [-6, -6, 2.85], [-13.5, -9, 2.8], [-4, -11, 3], [3.8, -10, 2.55], [6, -8, 2.9], [17, -8, 3.05], [13, 0, 2.6], [10, -2, 2.2], [-6, 10, 1.9], [2.8, 3.1, 1.8], [3.2, -2.5, 2]]) cypress(x, z, h);
   for (const [x, z, h, d] of [[-15, 10, 2.8, 1], [-13, 13, 2.4, -1], [-17, 13, 3.2, 1], [22.5, 10, 3.1, -1], [14.5, 10, 2.8, 1], [16.5, 7, 3.1, 1], [16.8, 4.5, 2.4, -1]]) palm(x, z, h, d);
 
   for (const [x, z, w, h] of [[-15, -12, 5.5, 4.2], [-7, -16, 6.3, 5.4], [-1, -18, 5.1, 4.4], [4, -17, 4.2, 3.4], [10, -16, 3.6, 2.5], [-20, -6, 3.2, 2.1]]) {
-    piece(rock, '#929b77', x, .1, z, w, h, w * .71, random() * 3);
-    piece(rock, '#abb295', x - w * .19, h * .21, z + w * .25, w * .74, h * .84, w * .51, random() * 3);
+    const yaw = random() * .5, shift = random() * .16;
+    for (let layer = 0; layer < 3; layer++) {
+      const width = w * (.94 - layer * .21);
+      const y = (layer + 1) * h * .34;
+      const shade = ['#77816e', '#8e9986', '#a1ab92'][layer];
+      block(shade, x - width * shift, y - h * .29, z + layer * .10, width, h * .55, width * .68, yaw);
+      if (layer === 2) for (const side of [-1, 1]) {
+        stud(shade, x - width * shift + side * width * .25, y - h * .015, z + layer * .10, width * .15);
+      }
+    }
   }
   for (let i = 0; i < 112; i++) {
     const angle = random() * Math.PI * 2;
@@ -162,8 +197,9 @@ function sculpt(scene) {
       const radius = .47 + random() * 1.3;
       const rise = .31 + random() * height;
       const yaw = random() * Math.PI;
-      piece(rock, i % 2 ? '#858b7d' : '#a59d88', x, .06, z, radius * 1.55, rise, radius, yaw, -.2);
-      piece(rock, '#b2ab95', x - .16, rise * .39, z - .2, radius, rise * .64, radius * .78, yaw + .33, .24);
+      block(i % 2 ? '#798595' : '#a3a9a4', x, .06, z, radius * 2, rise, radius * 1.55, yaw);
+      block('#abb5bc', x - .16, rise * .55, z - .2, radius * 1.42, rise * .42, radius * 1.13, yaw + .12);
+      stud('#abb5bc', x - .16, rise * .76, z - .2, radius * .24);
     }
   }
 
@@ -195,7 +231,8 @@ function sculpt(scene) {
     }
     for (const side of [-1, 1]) block(colors.wood, x + side * width * .47, y * .49, z + deep * .92, .08, y, .08);
   }
-  function lighthouse({ x, z, width: w, depth: d, color, roof }) {
+  function lighthouse(lot) {
+    const { x, z, width: w, depth: d, color, roof } = lot;
     slab(colors.shadow, x + .55, z - .35, w * .77, d * .84, .15, .01);
     slab('#cfb880', x, z + d / 2 + .4, w * .6, 1.18);
     piece(round, '#a09a84', x, .29, z, 2.17, .58, 2.17);
@@ -219,6 +256,8 @@ function sculpt(scene) {
     lantern(x + .68, 1.75, z + 1.51);
     windowAt(x, 3.02, z + 1.45, .31, .55, '#a15b4a');
     windowAt(x, 4.85, z + 1.34, .31, .55, '#a15b4a');
+    const mount = signMount(lot);
+    block('#13394c', x, mount.y, mount.z - .09, mount.width + .12, .69, .17);
   }
   lighthouse(places.find(({ id }) => id === 'contatti'));
 
@@ -232,7 +271,7 @@ function sculpt(scene) {
     batch(box, mesh.matrix, color, mesh.position.x, mesh.position.z);
   }
   const stoneSites = [[], []];
-  const shapes = { block, slab, path, crate, lantern, awning, beam,
+  const shapes = { block, slab, path, crate, lantern, awning, beam, stud,
     triangle(color, a, b, c, twoSided = false) {
       const geo = new BufferGeometry();
       geo.setAttribute('position', new Float32BufferAttribute(twoSided ? [...a, ...b, ...c, ...c, ...b, ...a] : [...a, ...b, ...c], 3));
@@ -254,10 +293,10 @@ function sculpt(scene) {
   sculptNuraghi(shapes);
   const stoneTransform = new Object3D();
   sculptWrecks(shapes);
-  const stoneMaterial = new MeshLambertMaterial({ color: '#ffffff', flatShading: true });
+  const stoneMaterial = new MeshPhongMaterial({ color: '#ffffff', shininess: 32, specular: '#292929' });
   const stoneColor = new Color();
-  const stoneMeshes = stoneSites.map(site => {
-    const mesh = new InstancedMesh(masonry, stoneMaterial, site.length);
+  for (const site of stoneSites) {
+    const mesh = new InstancedMesh(box, stoneMaterial, site.length);
     site.forEach(([color, x, y, z, sx, sy, sz, yaw], i) => {
       stoneTransform.position.set(x, y, z);
       stoneTransform.rotation.y = yaw;
@@ -268,8 +307,7 @@ function sculpt(scene) {
     });
     mesh.computeBoundingSphere();
     scene.add(mesh);
-    return mesh;
-  });
+  }
 
   for (const geometries of batches.values()) {
     const merged = mergeGeometries(geometries);
@@ -278,13 +316,6 @@ function sculpt(scene) {
     scene.add(mesh);
     geometries.forEach(geometry => geometry.dispose());
   }
-  return camera => {
-    for (const mesh of stoneMeshes) {
-      const distance = camera.position.distanceToSquared(mesh.boundingSphere.center);
-      if (distance < 38 ** 2) mesh.geometry = masonry;
-      else if (distance > 42 ** 2) mesh.geometry = box;
-    }
-  };
 }
 
 export function createWorld(canvas, container, onFrame, reducedMotion, quality = { ceiling: Math.min(window.devicePixelRatio || 1, 1.5) }) {
@@ -305,7 +336,8 @@ export function createWorld(canvas, container, onFrame, reducedMotion, quality =
   player.position.set(spawn.x, .02, spawn.z);
   player.rotation.y = Math.PI;
   makeLandscape(scene);
-  const detailStones = sculpt(scene);
+  sculpt(scene);
+  makeBuildingSigns(scene);
   makeSigns(scene);
   const harbor = makeHarbor(scene, quality.low ? 4 : undefined);
   const fishing = makeTrabocchi(scene);
@@ -403,7 +435,6 @@ export function createWorld(canvas, container, onFrame, reducedMotion, quality =
       camera.lookAt(5, 0, 3.7);
     }
     if (!room) {
-      detailStones(camera);
       fishing(ambientTime);
       windmill(ambientTime);
       sharks(ambientTime, camera);
@@ -620,7 +651,7 @@ export function createWorld(canvas, container, onFrame, reducedMotion, quality =
       document.removeEventListener('visibilitychange', wake);
       reducedMotion.removeEventListener('change', wake);
       cancelAnimationFrame(frame);
-      const shared = [box, round, disk, rock, foliage, cone, ridge, arch, ring, masonry];
+      const shared = [box, round, disk, rock, foliage, cone, ridge, arch, ring, studShape, studTop];
       for (const model of [scene, ...interiors.values()]) model.traverse(node => {
         if (!node.isMesh) return;
         if (!shared.includes(node.geometry)) node.geometry.dispose();

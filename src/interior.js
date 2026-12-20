@@ -1,6 +1,6 @@
 import {
   AmbientLight, BoxGeometry, Color, CylinderGeometry, DirectionalLight, IcosahedronGeometry,
-  Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry, Scene, SRGBColorSpace, TextureLoader,
+  Group, Mesh, MeshBasicMaterial, MeshPhongMaterial, PlaneGeometry, Scene, SRGBColorSpace, TextureLoader,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rooms } from './rooms.js';
@@ -273,7 +273,7 @@ export function makeInterior(id, redraw) {
   part.transform.material.dispose();
   for (const [group, batches] of partitions) {
     for (const [color, geometries] of batches) {
-      group.add(new Mesh(mergeGeometries(geometries), new MeshLambertMaterial({ color, flatShading: true })));
+      group.add(new Mesh(mergeGeometries(geometries), new MeshPhongMaterial({ color, shininess: 38, specular: '#262626' })));
       geometries.forEach(geometry => geometry.dispose());
     }
   }

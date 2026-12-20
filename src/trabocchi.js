@@ -8,7 +8,7 @@ const rope = '#9c8968';
 
 export const netHeight = (time, phase = 0) => .9 + Math.cos(time * .49 + phase) * 1.14;
 
-export function sculptTrabocchi({ block, column, roof, gem, beam, lantern }) {
+export function sculptTrabocchi({ block, column, beam, lantern, stud }) {
   for (const site of trabocchi) {
     const { length, yaw, width } = site;
     const at = (side, y, forward) => {
@@ -35,7 +35,7 @@ export function sculptTrabocchi({ block, column, roof, gem, beam, lantern }) {
       }
     }
     for (const side of [-1, 1]) {
-      for (let i = 0; i < 4; i++) gem(i % 2 ? '#807e68' : '#93907a', ...at(side * (1.55 + i * .49), -.14, 2.6 + i * .83), 1.52, .89 + i * .08, 1.46, yaw + i);
+      for (let i = 0; i < 4; i++) board(i % 2 ? '#807e68' : '#93907a', side * (1.55 + i * .49), -.14, 2.6 + i * .83, 1.52, .89 + i * .08, 1.46);
       for (const d of [-.45, 1.5, 3.95]) {
         span(timber, [side * 2.76, -2.65, length + d - .3], [side * 2.91, 1.55, length + d], .14);
         span(oak, [side * 2.82, -1.44, length + d], [side * 2.82, .58, length + d + 1.14], .088);
@@ -47,7 +47,14 @@ export function sculptTrabocchi({ block, column, roof, gem, beam, lantern }) {
     for (const side of [-1, 1]) for (let i = 0; i < 5; i++) {
       board(i % 3 ? oak : timber, side * 1.49, 1.53, length + 2.34 + i * .173, .115, 1.73, .164);
     }
-    roof(site.trim, ...at(0, 2.58, length + 2.76), 3.46, .78, 1.36, yaw);
+    for (let row = 0; row < 3; row++) {
+      const deep = 2.5 - row * .65;
+      const y = 2.36 + row * .19;
+      board(site.trim, 0, y, length + 2.76, 3.46, .18, deep);
+      for (let i = -2; i <= 2; i++) for (const side of [-1, 1]) {
+        stud(site.trim, ...at(i * .60, y + .09, length + 2.76 + side * deep * .38), .115);
+      }
+    }
     lantern(...at(1.18, 2.17, length + 2.29));
     span(oak, [-.35, 1.42, length + .82], [1.36, 1.42, length + .82], .18);
     for (const side of [-.38, 1.36]) {

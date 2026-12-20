@@ -1,6 +1,6 @@
 import {
   BoxGeometry, BufferGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute,
-  Group, Mesh, MeshLambertMaterial, Quaternion, Vector3,
+  Group, Mesh, MeshLambertMaterial, MeshPhongMaterial, Quaternion, Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -69,6 +69,12 @@ function vessel(scene, { x, z, yaw, scale, accent, sails, pirate, masts, tie }) 
   }
   block(plank, 0, 1.83, -3.72, 2.55, .64, 1.86);
   block(accent, 0, 2.19, -3.72, 2.68, .17, 1.96);
+  for (const x of [-.91, -.30, .30, .91]) for (const z of [-4.29, -3.67, -3.05]) {
+    pole(accent, x, 2.34, z, .19, .15, .19);
+  }
+  for (const side of [-1, 1]) for (const [z, x, y] of frames.slice(1, -1)) {
+    block(accent, side * (x - .03), y * .66, z, .20, .29, .81);
+  }
   for (const x of [-.81, -.28, .28, .81]) {
     block(gold, x, 1.93, -4.86, .37, .37, .09);
     block(ink, x, 1.93, -4.92, .25, .24, .055);
@@ -122,7 +128,7 @@ function vessel(scene, { x, z, yaw, scale, accent, sails, pirate, masts, tie }) 
     }
   }
   for (const [color, pieces] of colors) {
-    ship.add(new Mesh(mergeGeometries(pieces), new MeshLambertMaterial({ color, side: DoubleSide })));
+    ship.add(new Mesh(mergeGeometries(pieces), new MeshPhongMaterial({ color, side: DoubleSide, shininess: 38, specular: '#292929' })));
     for (const geometry of pieces) geometry.dispose();
   }
   ship.position.set(x, 0, z);

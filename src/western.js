@@ -1,79 +1,42 @@
 import { chapel, destinations, hitchingRail, porchPosts, tavern, villageHouses, waterTrough } from './island.js';
+import { signMount } from './building-signs.js';
 
-const timber = '#75533a', dark = '#49382c', copper = '#9d573e', chalk = '#f0e3c5';
+const timber = '#855327', dark = '#49382c', chalk = '#f0e3c5';
 const facades = {
-  servizi: ['#e8d9b9', '#3f706b', 'OFFICINA'],
-  portfolio: ['#e0bd8a', '#794940', 'GALLERIA'],
-  'chi-sono': ['#f0e3ca', '#427286'],
-  risorse: ['#d4cdb6', '#506b4d', 'BIBLIOTECA'],
-  taverna: ['#d9b788', '#794539', 'SALOON'],
-  osteria: ['#eee0bb', '#4d694b', 'OSTERIA'],
-};
-const glyphs = {
-  A: [14, 17, 31, 17, 17], B: [30, 17, 30, 17, 30], C: [15, 16, 16, 16, 15],
-  E: [31, 16, 30, 16, 31], F: [31, 16, 30, 16, 16], G: [15, 16, 19, 17, 15],
-  I: [31, 4, 4, 4, 31], L: [16, 16, 16, 16, 31], N: [17, 25, 21, 19, 17],
-  O: [14, 17, 17, 17, 14], R: [30, 17, 30, 18, 17], S: [15, 16, 14, 1, 30], T: [31, 4, 4, 4, 4],
+  servizi: ['#ffedc9', '#007c80'],
+  portfolio: ['#ffbf60', '#b43128'],
+  'chi-sono': ['#f9dcaa', '#247cae'],
+  risorse: ['#fff1c8', '#177640'],
+  taverna: ['#ffbb61', '#a64024'],
+  osteria: ['#ffe0a5', '#32844b'],
 };
 
-export function sculptWestern({ block, beam, slab, roof, gem, ring, column, lantern, triangle }) {
+export function sculptWestern({ block, beam, slab, ring, column, lantern, stud }) {
   function coppi(x, z, width, depth, y, rise) {
-    roof(copper, x, y + rise / 3, z, width, rise * 2 / 3, depth / Math.sqrt(3));
-    const rows = Math.ceil(width / .26);
-    for (let i = 0; i < rows; i++) {
-      const px = x + ((i + .5) / rows - .5) * width;
-      const tile = ['#ac6547', '#bb7354', '#bd7b58', '#a76044'][((i * 13) ^ (i >> 1)) % 4];
-      for (const side of [-1, 1]) {
-        const lip = z + side * depth / 2;
-        const a = [px, y + .065, lip], b = [px, y + rise + .06, z];
-        for (const edge of [-1, 1]) {
-          const c = [px + edge * .081, y + rise + .008, z], d = [px + edge * .081, y + .008, lip];
-          if (side * edge < 0) {
-            triangle(tile, a, b, c);
-            triangle(tile, a, c, d);
-          } else {
-            triangle(tile, a, c, b);
-            triangle(tile, a, d, c);
-          }
-        }
+    const count = Math.ceil(width / .72);
+    for (let row = 0; row < 3; row++) {
+      const step = rise / 3;
+      const deep = depth * (1 - row * .29);
+      const shade = ['#b22521', '#ce3320', '#e44b29'][row];
+      block(shade, x, y + (row + .5) * step, z, width, step - .014, deep);
+      for (let i = 0; i < count; i++) {
+        const px = x + ((i + .5) / count - .5) * width;
+        for (const side of [-1, 1]) stud(shade, px, y + (row + 1) * step, z + side * deep * .44, .142);
       }
     }
-    block('#b77a55', x, y + rise + .025, z, width + .04, .12, .15);
   }
-  function sign(title, x, y, front, color, maxWidth) {
-    const pixel = Math.min(.084, maxWidth / (title.length * 6 + 2));
-    const width = (title.length * 6 + 2) * pixel;
-    block(dark, x, y, front, width + .1, .6, .105);
-    block(color, x, y, front + .064, width, .49, .037);
-    for (let i = 0; i < title.length; i++) {
-      glyphs[title[i]].forEach((row, r) => {
-        for (let start = 0; start < 5; start++) {
-          if (!(row & (16 >> start))) continue;
-          let end = start + 1;
-          while (end < 5 && (row & (16 >> end))) end++;
-          const left = x + (i * 6 + start - (title.length * 6 - 1) / 2) * pixel;
-          const right = left + (end - start) * pixel;
-          const top = y + (2.5 - r) * pixel, bottom = top - pixel * .95;
-          const a = [left, bottom, front + .086], b = [right, bottom, front + .086];
-          const c = [right, top, front + .086], d = [left, top, front + .086];
-          triangle(chalk, a, b, c);
-          triangle(chalk, a, c, d);
-          start = end - 1;
-        }
-      });
-    }
-  }
-  function cumbessia(lot, plaster, trim, title, porch) {
+  function cumbessia(lot, plaster, trim, porch) {
     const { x, z, width: w, depth: d } = lot;
     const eaves = porch ? 2.64 : 2.27;
     const front = z + d / 2;
-    block(plaster, x, eaves / 2, z, w, eaves, d);
+    for (let row = 0; row < 6; row++) {
+      const cols = Math.ceil(w / 1.35) + row % 2;
+      for (let col = 0; col < cols; col++) {
+        block(plaster, x + ((col + .5) / cols - .5) * w, (row + .5) * eaves / 6, z, w / cols - .023, eaves / 6 - .020, d);
+      }
+    }
     block('#b8a289', x, .17, z, w + .035, .34, d + .04);
     coppi(x, z, w + .23, d + .3, eaves, .38);
-    for (let i = 0; i < 7; i++) {
-      const px = x + Math.sin(i * 8.2 + x) * w * .44;
-      gem(i % 2 ? '#c5ae8a' : '#ddd0b2', px, .21 + (i * .361 % .59), front + .012, .31, .11, .027, i * .2);
-    }
     const offset = porch ? 0 : -.45;
     block(dark, x + offset, .89, front + .021, .98, 1.8, .06);
     for (let i = -2; i <= 2; i++) block(trim, x + offset + i * .16, .88, front + .062, .15, 1.68, .029);
@@ -101,23 +64,22 @@ export function sculptWestern({ block, beam, slab, roof, gem, ring, column, lant
     block(timber, x, 2.05, front + .89, w + .22, .13, .13);
     for (let i = 0; i < 5; i++) block(i % 2 ? '#99714e' : '#ad8860', x, 2.20 - i * .019,
       front + .10 + i * .20, w + .26, .067, .205);
-    if (title) {
-      if (title !== 'OSTERIA') {
+    if (lot.id !== 'osteria') {
         block(timber, x, 2.98, front + .027, w + .043, .85, .18);
         block(trim, x, 3.02, front + .129, w - .20, .72, .045);
         block(timber, x, 3.46, front + .07, w + .24, .17, .24);
-      }
-      sign(title, x, title === 'OSTERIA' ? 2.46 : 3.02, front + .20, trim, w - .58);
     }
+    const mount = signMount(lot);
+    block(dark, x, mount.y, mount.z - .065, mount.width + .12, .69, .12);
     lantern(x + .78, 1.96, front + .14);
   }
   for (const lot of destinations) {
     if (lot.id === 'contatti') continue;
-    const [plaster, trim, title] = facades[lot.id];
-    cumbessia(lot, plaster, trim, title, true);
+    const [plaster, trim] = facades[lot.id];
+    cumbessia(lot, plaster, trim, true);
   }
   villageHouses.forEach((lot, i) => {
-    cumbessia(lot, ['#efdfbd', '#e0c59b', '#e7dcc0'][i % 3], ['#52716b', '#914e3d', '#466b82'][i % 3], '', false);
+    cumbessia(lot, ['#efdfbd', '#ffc581', '#e7dcc0'][i % 3], ['#198874', '#b54132', '#2277ac'][i % 3], false);
   });
 
   const { x, z, width, depth } = chapel;

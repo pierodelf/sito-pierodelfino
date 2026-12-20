@@ -14,8 +14,9 @@ test('villagers use detailed face instances near the camera and cheaper shapes a
   camera.lookAt(5, 1.3, 22);
   paint(.52, camera, boat, true, player, true);
   const meshes = scene.children[0].children;
-  const detailed = meshes.find(mesh => mesh.geometry.type === 'SphereGeometry');
-  assert.ok(detailed.count > 20);
+  const detailed = meshes.find(mesh => mesh.geometry.type === 'LatheGeometry');
+  const hands = meshes.find(mesh => mesh.geometry.type === 'TorusGeometry');
+  assert.ok(detailed.count > 0 && hands.count === detailed.count * 2);
   for (const mesh of meshes) assert.ok(mesh.count <= mesh.instanceMatrix.count);
   camera.position.set(5, 25, -30);
   camera.lookAt(5, 1.3, 22);
@@ -30,8 +31,8 @@ test('character LOD submits complementary screen-door weights across the transit
   const camera = new PerspectiveCamera(45, 1, .08, 260);
   const player = new Vector3();
   const meshes = scene.children[0].children;
-  const low = meshes.find(mesh => mesh.geometry.type === 'IcosahedronGeometry');
-  const high = meshes.find(mesh => mesh.geometry.type === 'SphereGeometry');
+  const low = meshes.find(mesh => mesh.geometry.type === 'CylinderGeometry' && mesh.geometry.parameters.radialSegments === 10);
+  const high = meshes.find(mesh => mesh.geometry.type === 'LatheGeometry');
   const read = mesh => mesh.geometry.attributes.instanceLod.array[0];
   function sample(distance) {
     camera.position.set(0, .022, distance);

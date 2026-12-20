@@ -6,7 +6,7 @@ const fraction = n => n - Math.floor(n);
 const variation = (i, j) => fraction(Math.sin(i * 31.7 + j * 11.9 + 2) * 8427.1);
 const shade = (i, j) => colors[Math.floor(variation(i + 12, j + 4) * colors.length)];
 
-export function sculptNuraghi({ masonry, block, cone, gem, slab }) {
+export function sculptNuraghi({ masonry, block, cone, gem, slab, stud }) {
   function tower(x, z, radius, height, door = false, stoneOnly = false) {
     const y = terrainHeight(x, z);
     const rows = Math.ceil(height / .46);
@@ -24,8 +24,11 @@ export function sculptNuraghi({ masonry, block, cone, gem, slab }) {
         if (opening || slit) continue;
         const bottom = row ? y : Math.min(y, terrainHeight(px, pz)) - .07;
         const h = rise + y - bottom + .024;
-        masonry(shade(i, row), px, bottom + row * rise + h / 2, pz,
-          step * r * 1.085, h * (.95 + variation(i + 3, row) * .10), stoneOnly ? .62 : .79, a + (variation(i + 2, row) - .5) * .13);
+        const color = shade(i, row);
+        const pieceHeight = h * (.95 + variation(i + 3, row) * .10);
+        masonry(color, px, bottom + row * rise + h / 2, pz,
+          step * r * 1.085, pieceHeight, stoneOnly ? .62 : .79, a + (variation(i + 2, row) - .5) * .13);
+        if (row === rows - 1) stud(color, px, bottom + row * rise + (h + pieceHeight) / 2, pz, .19);
       }
     }
     if (door) {
