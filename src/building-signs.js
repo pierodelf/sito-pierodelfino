@@ -11,6 +11,10 @@ export const buildingTitles = Object.freeze({
   taverna: 'Taverna',
 });
 
+export function signTitle(title) {
+  return title.split(/ [–-] /, 1)[0];
+}
+
 export function signLines(title, measure, width) {
   const lines = [];
   for (const word of title.split(' ')) {
@@ -40,7 +44,7 @@ export function makeBuildingSigns(scene) {
     ctx.strokeStyle = '#ffcf58';
     ctx.lineWidth = 5;
     ctx.strokeRect(cellX + 6, cellY + 6, 500, 116);
-    const title = buildingTitles[lot.id];
+    const title = signTitle(buildingTitles[lot.id]);
     let size = 64, lines;
     do {
       ctx.font = `bold ${size}px system-ui, sans-serif`;
