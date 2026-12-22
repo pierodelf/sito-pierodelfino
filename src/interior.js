@@ -151,7 +151,7 @@ export function makeInterior(id, redraw) {
     block(wood, x, y, z - .12, 2.43, 2.43, .2);
     block(cream, x, y, z, 2.26, 2.26, .08);
     block(brass, x, y - 1.33, z - .05, 1, .13, .16);
-    const texture = new TextureLoader().load(`/galleria/${project}.webp`, redraw);
+    const texture = new TextureLoader().load(`${import.meta.env.BASE_URL}galleria/${project}.webp`, redraw);
     texture.colorSpace = SRGBColorSpace;
     const image = new Mesh(new PlaneGeometry(2.1, 2.1), new MeshBasicMaterial({ map: texture }));
     image.position.set(x, y, z + .052);

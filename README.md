@@ -34,3 +34,9 @@ Al centro della piazza, le frecce del palo segnaletico indicano edifici e luoghi
 | Biblioteca e archivio nautico | Selezione di articoli da «Risorse utili» |
 
 Testi riassunti e link verificati sulle pagine pubbliche del sito e negli endpoint WordPress `/wp-json/wp/v2/pages` e `/wp-json/wp/v2/posts`. Per le schede complete, il modulo di contatto e gli archivi si segue il link al sito originale. Il logo e i metadati social sono quelli della home; i colori corallo e borgogna sono ripresi dalla palette del sito originale. Scenario, interni e personaggio sono generati nel progetto senza modelli 3D esterni. I tre quadri della galleria mostrano immagini tratte dalle corrispondenti schede del portfolio, ridotte e salvate localmente in WebP.
+
+## Pubblicazione su GitHub Pages
+
+Esegui `npm run deploy:pages` per preparare il sito e caricarlo sul ramo `gh-pages` del repository, senza modificare la build locale.
+
+La prima volta, su GitHub apri **Settings → Pages**, scegli **Deploy from a branch**, seleziona **gh-pages** e **/ (root)**, poi salva. Il sito sarà disponibile all’[indirizzo GitHub Pages dell’isola](https://pierodelf.github.io/sito-pierodelfino/). Dopo ogni aggiornamento che vuoi pubblicare, esegui di nuovo lo stesso comando.
