@@ -27,3 +27,15 @@ export function bindSceneLabels(scene, button, markers, getStorage = () => windo
     toggle();
   });
 }
+
+export function clearLabels(projections, reach = 34) {
+  const shown = new Set(), taken = [];
+  const order = projections.filter(p => p?.visible && (!p.zone || p.gap < reach)).sort((a, b) => a.zone - b.zone || a.gap - b.gap);
+  for (const p of order) {
+    const half = p.label.length * 3.4 + 17;
+    if (taken.some(other => Math.abs(other.x - p.x) < other.half + half && Math.abs(other.y - p.y) < 26)) continue;
+    shown.add(p);
+    taken.push({ x: p.x, y: p.y, half });
+  }
+  return shown;
+}

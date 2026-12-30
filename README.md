@@ -11,13 +11,19 @@ npm run preview -- --host 0.0.0.0 --port 4173 --strictPort
 
 Apri http://localhost:4173/. Per lo sviluppo usa `npm run dev`.
 
-Usa WASD, le frecce o il joystick per muoverti. Trascina lo scenario o usa i pulsanti per ruotare la visuale. Avvicinati a una porta e premi E o scegli «Entra». All’interno puoi camminare, interagire con gli oggetti allo stesso modo e uscire dalla porta, con il pulsante «Esci dal locale» o con Esc. Il pulsante «Animazioni ambientali» ferma mare, barche e gabbiani.
+Usa WASD, le frecce o il joystick per muoverti. Trascina lo scenario o usa i pulsanti per ruotare la visuale. Avvicinati a una porta e premi E o scegli «Entra». All’interno puoi camminare, interagire con gli oggetti allo stesso modo e uscire dalla porta, con il pulsante «Esci dal locale» o con Esc. Con Spazio salti, con Maiusc corri e con M apri la mappa.
+
+«Mappa» porta subito a una pagina del sito o a un luogo dell’isola. «Menu» raccoglie luce (giorno, tramonto, notte), suoni, etichette, animazioni ambientali, ombre, minimappa, foto, guida e versione classica. I suoni sono spenti finché non li attivi.
+
+Sull’isola ci sono 20 mattoncini d’oro da raccogliere. Mattoncini, pagine visitate e preferenze restano salvati nel browser (`localStorage`) e si possono azzerare dal menu. Le posizioni sono in `src/adventure.js`; i test controllano che siano tutte raggiungibili.
+
+Le ombre sono attive su computer e si spengono da sole se la scena rallenta; su telefono si attivano dal menu.
 
 Per lo zoom usa i pulsanti + e −, due dita sulla visuale o, con la visuale attiva, la rotella, il trackpad o i tasti + e −. Il porto e ogni interno conservano il proprio livello di zoom durante la visita.
 
 Le cinque tappe sono accessibili direttamente dalla guida di bordo e dalla versione classica. Quest’ultima funziona anche senza JavaScript e si apre per impostazione predefinita con la preferenza di movimento ridotto.
 
-Su mobile, «Esplora l’isola» carica la scena 3D. Tocca e trascina a sinistra per il joystick, trascina a destra per ruotare e usa «?» per la guida. «Mappa» mostra o nasconde la minimappa. Alle porte usa il pulsante in basso a destra oppure tocca due volte lo scenario sul lato destro. Vedi anche l’[audit mobile](docs/mobile-audit.md).
+Su mobile, «Esplora l’isola» carica la scena 3D. Tocca e trascina a sinistra per il joystick, trascina a destra per ruotare e spingi il joystick fino in fondo per correre. La guida è nel menu. Alle porte usa il pulsante in basso a destra oppure tocca due volte lo scenario sul lato destro. Vedi anche l’[audit mobile](docs/mobile-audit.md).
 
 Il borgo è un porto mediterraneo immaginario all’epoca dei pirati. A sud trovi il mercato delle spezie, la taverna, il fortino e tre velieri all’ormeggio. Al mercato si contratta, passano facchini e le guardie inseguono un borseggiatore. Avvicinati per leggere le grida dei mercanti e i consigli su alcune tappe. «Animazioni ambientali» ferma anche i movimenti degli abitanti. Restano esplorabili la spiaggia, la piazza e il belvedere.
 

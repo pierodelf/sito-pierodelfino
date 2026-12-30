@@ -156,7 +156,7 @@ export function coastPoint(angle, fraction = 1) {
   return { x: shoreRadii[0] * edge * Math.cos(angle), z: (shoreRadii[1] - southInset * Math.max(0, sin) ** 2) * edge * sin };
 }
 
-function shoreFraction(x, z) {
+export function shoreFraction(x, z) {
   const dx = x / shoreRadii[0];
   let dz = z / shoreRadii[1];
   for (let i = 0; i < 7 && z > 0; i++) {

@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { bindSceneLabels } from './labels.js';
+import { bindSceneLabels, clearLabels } from './labels.js';
 
 function setup(getStorage) {
   const scene = new EventTarget(), button = new EventTarget(), markers = {};
@@ -40,4 +40,13 @@ test('the scene shortcut ignores modified and repeated keys and works without st
   assert.equal(keydown(scene, 'L'), false);
   assert.equal(markers.hidden, true);
   assert.equal(pressed(), 'false');
+});
+
+test('page labels win over overlapping and distant places', () => {
+  const page = { visible: true, zone: false, gap: 40, label: 'Risorse', x: 100, y: 50 };
+  const behind = { visible: true, zone: true, gap: 10, label: 'Cala del relitto', x: 130, y: 60 };
+  const clear = { visible: true, zone: true, gap: 12, label: 'Piazza', x: 400, y: 60 };
+  const distant = { visible: true, zone: true, gap: 80, label: 'Mulino', x: 700, y: 60 };
+  const hidden = { visible: false, zone: false, gap: 1, label: 'Contatti', x: 900, y: 60 };
+  assert.deepEqual([...clearLabels([behind, page, clear, distant, hidden])], [page, clear]);
 });

@@ -1,9 +1,10 @@
 import {
-  AmbientLight, BoxGeometry, BufferGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry,
-  DirectionalLight, Float32BufferAttribute, Fog, IcosahedronGeometry, InstancedMesh, Mesh,
+  BoxGeometry, BufferGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry,
+  Float32BufferAttribute, Fog, IcosahedronGeometry, InstancedMesh, Mesh,
   MeshLambertMaterial, MeshPhongMaterial, Object3D, PerspectiveCamera, Scene, TorusGeometry, Vector3, WebGLRenderer,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { brickNear, landing } from './adventure.js';
 import { makeBuildingSigns, signMount } from './building-signs.js';
 import { cameraArm, cameraBox, clampZoom, defaultZoom, zoomRange } from './camera.js';
 import { makeHarbor } from './harbor.js';
@@ -16,6 +17,9 @@ import { resolutionController } from './quality.js';
 import { interiorSpawn, roomNearby, rooms, roomWalkable } from './rooms.js';
 import { makeSigns } from './signs.js';
 import { makeSharks } from './sharks.js';
+import { makeSky } from './sky.js';
+import { makeStuds, studDensity } from './studs.js';
+import { makeTreasure } from './treasure.js';
 import { makeTrabocchi, sculptTrabocchi } from './trabocchi.js';
 import { sculptWestern } from './western.js';
 import { sculptZones } from './zones.js';
@@ -73,7 +77,7 @@ function makeLandscape(scene) {
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
   geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
   geometry.computeVertexNormals();
-  const material = new MeshLambertMaterial({ vertexColors: true });
+  const material = new MeshPhongMaterial({ vertexColors: true, shininess: 60, specular: '#1c1c1c' });
   material.onBeforeCompile = shader => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec2 platePoint;')
@@ -81,7 +85,7 @@ function makeLandscape(scene) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec2 platePoint;')
       .replace('#include <color_fragment>', `#include <color_fragment>
-        vec2 p = platePoint * 1.35;
+        vec2 p = platePoint * ${studDensity.toFixed(2)};
         vec2 stud = fract(p) - .5;
         vec2 plate = fract(p * .25);
         vec2 edge = min(plate, 1. - plate);
@@ -92,13 +96,41 @@ function makeLandscape(scene) {
         diffuseColor.rgb *= 1. + near * (dome * (.20 - dot(stud, vec2(.45))) - shadow * .20 - seam * .24);
       `);
   };
-  scene.add(new Mesh(geometry, material));
+  const mesh = new Mesh(geometry, material);
+  mesh.receiveShadow = true;
+  scene.add(mesh);
 }
 
-function sculpt(scene) {
+function plasticMaterial(night) {
+  const material = new MeshPhongMaterial({ vertexColors: true, shininess: 72, specular: '#3d3d3d' });
+  const lamps = ['#f4c882', '#484c40', '#3d5550'].map(color => `vec3(${new Color(color).toArray().map(value => value.toFixed(5)).join(',')})`);
+  material.onBeforeCompile = shader => {
+    shader.uniforms.night = night;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 brickPoint;\nvarying float faceUp;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nbrickPoint = position;\nfaceUp = normal.y;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float night;\nvarying vec3 brickPoint;\nvarying float faceUp;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        if (faceUp > .95 && brickPoint.y < .07) {
+          vec2 tile = fract(brickPoint.xz * ${(studDensity / 2).toFixed(2)});
+          vec2 edge = min(tile, 1. - tile);
+          float near = 1. - smoothstep(22., 60., gl_FragCoord.z / gl_FragCoord.w);
+          diffuseColor.rgb *= 1. - near * .26 * (1. - smoothstep(.012, .034, min(edge.x, edge.y)));
+        }`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        float lamp = 0.;
+        ${lamps.map(color => `lamp = max(lamp, step(distance(vColor.rgb, ${color}), .004));`).join('\n        ')}
+        totalEmissiveRadiance += lamp * night * vec3(1., .56, .16);`);
+  };
+  return material;
+}
+
+function sculpt(scene, night, flatShadows) {
   const random = randomizer();
   const batches = new Map();
-  const staticMaterial = new MeshPhongMaterial({ vertexColors: true, shininess: 38, specular: '#292929' });
+  const tiles = [];
+  const staticMaterial = plasticMaterial(night);
   const staticColor = new Color();
   const staticIdentity = new Object3D().matrix;
   function batch(shape, matrix, color, x, z) {
@@ -120,13 +152,20 @@ function sculpt(scene) {
     mesh.updateMatrix();
     batch(shape, mesh.matrix, color, x, z);
   }
-  const block = (...args) => piece(box, ...args);
+  const block = (color, x, y, z, sx, sy, sz, yaw = 0, lean = 0) => {
+    if (y + sy / 2 < .1 && Math.min(sx, sz) > .3) tiles.push({ x, z, sx, sz, yaw });
+    piece(box, color, x, y, z, sx, sy, sz, yaw, lean);
+  };
   function stud(color, x, y, z, radius) {
     const height = radius * .39;
     piece(studShape, color, x, y + height / 2, z, radius, height, radius);
     piece(studTop, color, x, y + height, z, radius, 1, radius);
   }
-  const slab = (color, x, z, sx, sz, yaw = 0, y = .025) => piece(disk, color, x, y, z, sx, 1, sz, yaw);
+  const slab = (color, x, z, sx, sz, yaw = 0, y = .025) => {
+    if (color === colors.shadow && !flatShadows) return;
+    if (color !== colors.shadow && y < .1) tiles.push({ x, z, sx, sz, yaw, round: true });
+    piece(disk, color, x, y, z, sx, 1, sz, yaw);
+  };
   function path(ax, az, bx, bz, width) {
     const length = Math.hypot(bx - ax, bz - az);
     const yaw = Math.atan2(bx - ax, bz - az);
@@ -281,7 +320,15 @@ function sculpt(scene) {
     },
     masonry: (...stone) => stoneSites[Number(stone[1] > 0)].push(stone),
     column: (...args) => piece(round, ...args),
-    gem: (...args) => piece(rock, ...args),
+    gem(color, x, y, z, sx, sy, sz, yaw = 0, lean = 0) {
+      if (Math.min(sx, sz) < .55) return piece(rock, color, x, y, z, sx, sy, sz, yaw, lean);
+      const shade = new Color(color);
+      [[1.62, -.42, .84], [1.28, .22, .62], [.8, .7, .42]].forEach(([size, rise, height], i) => {
+        const tone = '#' + shade.clone().multiplyScalar(.9 + i * .1).getHexString();
+        block(tone, x, y + rise * sy, z, sx * size, sy * height, sz * size, yaw);
+        if (i === 2) stud(tone, x, y + (rise + height / 2) * sy, z, Math.min(sx, sz) * .24);
+      });
+    },
     cone: (...args) => piece(cone, ...args),
     roof: (...args) => piece(ridge, ...args),
     ring: (...args) => piece(ring, ...args),
@@ -293,7 +340,7 @@ function sculpt(scene) {
   sculptNuraghi(shapes);
   const stoneTransform = new Object3D();
   sculptWrecks(shapes);
-  const stoneMaterial = new MeshPhongMaterial({ color: '#ffffff', shininess: 32, specular: '#292929' });
+  const stoneMaterial = new MeshPhongMaterial({ color: '#ffffff', shininess: 60, specular: '#333333' });
   const stoneColor = new Color();
   for (const site of stoneSites) {
     const mesh = new InstancedMesh(box, stoneMaterial, site.length);
@@ -306,6 +353,7 @@ function sculpt(scene) {
       mesh.setColorAt(i, stoneColor.set(color));
     });
     mesh.computeBoundingSphere();
+    mesh.castShadow = mesh.receiveShadow = true;
     scene.add(mesh);
   }
 
@@ -313,33 +361,39 @@ function sculpt(scene) {
     const merged = mergeGeometries(geometries);
     const mesh = new Mesh(merged, staticMaterial);
     mesh.matrixAutoUpdate = false;
+    mesh.castShadow = mesh.receiveShadow = true;
     scene.add(mesh);
     geometries.forEach(geometry => geometry.dispose());
   }
+  return tiles;
 }
 
-export function createWorld(canvas, container, onFrame, reducedMotion, quality = { ceiling: Math.min(window.devicePixelRatio || 1, 1.5) }) {
-  const renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'low-power' });
-  const resolution = resolutionController(quality);
+export function createWorld(canvas, container, onFrame, reducedMotion, quality, game) {
+  const renderer = new WebGLRenderer({ canvas, antialias: !quality.compact, powerPreference: 'low-power' });
+  const resolution = resolutionController({ ...quality, compact: true });
   renderer.setPixelRatio(quality.ceiling);
   const scene = new Scene();
-  scene.background = new Color('#b9d9cf');
-  scene.fog = new Fog('#b9d9cf', quality.low ? 57 : 78, quality.low ? 163 : 210);
-  const sun = new DirectionalLight('#fff0c8', 2.3);
-  sun.position.set(-22, 42, 27);
-  scene.add(new AmbientLight('#e5ebd7', 1.15), sun);
+  scene.background = new Color();
+  scene.fog = new Fog('#ffffff', quality.low ? 57 : 78, quality.low ? 163 : 210);
+  const sky = makeSky(scene);
+  renderer.shadowMap.enabled = true;
+  sky.sun.castShadow = game.shadows;
+  sky.sun.shadow.mapSize.setScalar(2048);
+  sky.sun.shadow.bias = -.0004;
+  sky.sun.shadow.normalBias = .045;
   const camera = new PerspectiveCamera(43, 1, .08, quality.low ? 180 : 260);
-  const { player, pose } = makePlayer();
+  const { player, pose, gild } = makePlayer();
   const shadow = new Mesh(disk, new MeshLambertMaterial({ color: colors.shadow }));
   shadow.scale.set(.67, 1, .46);
   scene.add(player, shadow);
   player.position.set(spawn.x, .02, spawn.z);
   player.rotation.y = Math.PI;
   makeLandscape(scene);
-  sculpt(scene);
+  const studs = makeStuds(scene, sculpt(scene, sky.night, Boolean(quality.compact)), quality.low);
+  const treasure = makeTreasure(scene);
   makeBuildingSigns(scene);
   makeSigns(scene);
-  const harbor = makeHarbor(scene, quality.low ? 4 : undefined);
+  const harbor = makeHarbor(scene, quality.low ? 4 : undefined, sky.sea);
   const fishing = makeTrabocchi(scene);
   const windmill = makeWindmill(scene);
   const sharks = makeSharks(scene, quality.low ? 2 : undefined);
@@ -383,6 +437,12 @@ export function createWorld(canvas, container, onFrame, reducedMotion, quality =
   let yaw = 0;
   let lift = 7.2;
   let zoom = defaultZoom;
+  let hop = 0;
+  let climb = 0;
+  let airborne = false;
+  let running = false;
+  let stride = 0;
+  let slowFrames = 0;
   let inputX = 0;
   let inputZ = 0;
   let width = 1;
@@ -404,7 +464,7 @@ export function createWorld(canvas, container, onFrame, reducedMotion, quality =
     const x = player.position.x;
     const z = player.position.z;
     const ground = room ? 0 : groundHeight(x, z);
-    player.position.y = ground + .025;
+    player.position.y = ground + .025 + hop;
     shadow.position.set(x + .16, room ? .075 : ground + .043, z - .06);
     if (playing) {
       const sin = Math.sin(yaw), cos = Math.cos(yaw);
@@ -435,11 +495,19 @@ export function createWorld(canvas, container, onFrame, reducedMotion, quality =
       camera.lookAt(5, 0, 3.7);
     }
     if (!room) {
+      studs(playing ? x : spawn.x, playing ? z : spawn.z);
+      const wide = !playing || zoom > .66;
+      scene.fog.near = wide ? 125 : quality.low ? 57 : 78;
+      scene.fog.far = wide ? 330 : quality.low ? 163 : 210;
+      treasure.show(ambientTime, game.found);
+      sky.follow(camera, player.position, wide, playing && zoom < .7, ambientTime);
+      shadow.visible = !sky.sun.castShadow;
       fishing(ambientTime);
       windmill(ambientTime);
       sharks(ambientTime, camera);
       villagers.paint(ambientTime, camera, rowboat, playing, player.position, animated());
     } else {
+      shadow.visible = true;
       patrons.get(room.id)?.paint(ambientTime, camera, null, true, player.position, animated());
     }
     renderer.render(activeScene, camera);
@@ -455,6 +523,7 @@ export function createWorld(canvas, container, onFrame, reducedMotion, quality =
         label: room ? p.label : p.name,
         number: room ? '◇' : p.symbol ?? String(i + 1).padStart(2, '0'),
         zone: Boolean(p.symbol),
+        gap: room ? 0 : p.symbol && !playing ? Infinity : Math.hypot(p.x - x, p.z - z),
       };
     }) });
   }
@@ -463,8 +532,10 @@ export function createWorld(canvas, container, onFrame, reducedMotion, quality =
     return ambient && !reducedMotion.matches && !paused && !document.hidden;
   }
 
+  const busy = () => airborne || treasure.busy || sky.changing;
+
   function requestFrame() {
-    if (!frame && !paused && !document.hidden && ((playing && (stepped || zoom !== zoomTarget() || Math.hypot(inputX, inputZ) > .035)) || animated())) {
+    if (!frame && !paused && !document.hidden && (busy() || (playing && (stepped || zoom !== zoomTarget() || Math.hypot(inputX, inputZ) > .035)) || animated())) {
       frame = requestAnimationFrame(tick);
     }
   }
@@ -488,7 +559,8 @@ export function createWorld(canvas, container, onFrame, reducedMotion, quality =
     if (moving) {
       const cos = Math.cos(yaw);
       const sin = Math.sin(yaw);
-      const step = delta * (room ? 4.6 : 6) / Math.max(1, length);
+      if (!reducedMotion.matches) yaw = (yaw - inputX * delta * .75) % (2 * Math.PI);
+      const step = delta * (room ? 4.6 : running ? 9.6 : 6) / Math.max(1, length);
       const dx = (inputX * cos + inputZ * sin) * step;
       const dz = (inputZ * cos - inputX * sin) * step;
       const canWalk = room ? (x, z) => roomWalkable(rooms[room.id], x, z) : walkable;
@@ -502,6 +574,29 @@ export function createWorld(canvas, container, onFrame, reducedMotion, quality =
         player.rotation.y += Math.atan2(Math.sin(facing), Math.cos(facing)) * (reducedMotion.matches ? 1 : 1 - Math.exp(-delta * 14));
       }
     }
+    if (airborne) {
+      climb -= 15 * delta;
+      hop += climb * delta;
+      if (hop <= 0) {
+        hop = climb = 0;
+        airborne = false;
+        game.onEvent('land');
+      }
+    }
+    stride += traveled;
+    if (stride > 1.15) {
+      stride = 0;
+      if (!airborne) game.onEvent('step');
+    }
+    if (playing && !room) {
+      const brick = brickNear(player.position.x, player.position.z, game.found);
+      if (brick >= 0) {
+        treasure.burst(player.position.x, player.position.y, player.position.z, 14);
+        game.onEvent('brick', brick);
+      }
+    }
+    sky.advance(delta);
+    treasure.advance(delta);
     gait = reducedMotion.matches ? 0 : gait + ((traveled > 0 ? 1 : 0) - gait) * (1 - Math.exp(-delta * 15));
     if (gait < .002) gait = 0;
     const ambientOn = animated();
@@ -516,8 +611,15 @@ export function createWorld(canvas, container, onFrame, reducedMotion, quality =
       if (!room) rowboat = harbor(ambientTime);
       ambientFrame = time;
     }
-    if (moving || settling || repaintAmbient || zooming) {
-      if (quality.compact && renderTime) {
+    if (moving || settling || repaintAmbient || zooming || busy()) {
+      if (game.autoShadows && sky.sun.castShadow && delta) {
+        slowFrames = delta > .04 ? slowFrames + 1 : Math.max(0, slowFrames - 2);
+        if (slowFrames > 90) {
+          sky.sun.castShadow = false;
+          game.onEvent('shadows', false);
+        }
+      }
+      if ((quality.compact || !sky.sun.castShadow) && renderTime) {
         const ratio = resolution.sample(time - renderTime);
         if (ratio !== renderer.getPixelRatio()) renderer.setPixelRatio(ratio);
       }
@@ -581,7 +683,8 @@ export function createWorld(canvas, container, onFrame, reducedMotion, quality =
       ambient = value;
       requestFrame();
     },
-    move(x, z) {
+    move(x, z, run = false) {
+      running = run;
       inputX = x;
       inputZ = z;
       requestFrame();
@@ -595,6 +698,48 @@ export function createWorld(canvas, container, onFrame, reducedMotion, quality =
       yaw = (yaw + dx) % (2 * Math.PI);
       lift = room ? Math.max(4.2, Math.min(9, lift + dy)) : Math.max(5, Math.min(13, lift + dy));
       draw();
+    },
+    setMood(name) {
+      sky.setMood(name, reducedMotion.matches || !playing);
+      if (reducedMotion.matches || !ambient) draw(false);
+      requestFrame();
+    },
+    setShadows(value) {
+      sky.sun.castShadow = value;
+      needsResize = true;
+      if (!paused) resize();
+    },
+    setGold(value) {
+      gild(value);
+      pose(0, 0, 0);
+    },
+    jump() {
+      if (airborne || paused || !playing) return;
+      airborne = true;
+      climb = 5.4;
+      game.onEvent('jump');
+      requestFrame();
+    },
+    celebrate() {
+      treasure.burst(player.position.x, player.position.y, player.position.z, 90);
+      requestFrame();
+    },
+    photo() {
+      draw(false);
+      return new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+    },
+    travel(key) {
+      const spot = landing(key);
+      if (!spot) return;
+      if (room) this.exit();
+      player.position.set(spot.x, .02, spot.z);
+      player.rotation.y = Math.PI;
+      yaw = hop = climb = 0;
+      airborne = false;
+      lift = 7.2;
+      zooms.set('island', defaultZoom);
+      zoom = defaultZoom;
+      resize(true);
     },
     enter(place) {
       if (room || !rooms[place.id]) return;

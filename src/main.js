@@ -1,6 +1,9 @@
 import { coastPoint, destinations, pier, scenicMarkers, shoreRadii, trabocchi, traboccoPoint, zones } from './island.js';
-import { bindSceneLabels } from './labels.js';
+import { goldBricks, openProgress, pages, placeName, travelStops } from './adventure.js';
+import { bindSceneLabels, clearLabels } from './labels.js';
+import { readPreference, savePreference } from './preference.js';
 import { compactScene, sceneQuality } from './quality.js';
+import { makeSound } from './sound.js';
 
 const get = id => document.getElementById(id);
 const experience = get('experience');
@@ -11,6 +14,13 @@ const start = get('start');
 const returnButton = get('return');
 const panel = get('panel');
 const help = get('help');
+const atlas = get('atlas');
+const menu = get('menu');
+const win = get('win');
+const menuButton = get('menu-toggle');
+const coach = get('coach');
+const toast = get('toast');
+const dialogs = [panel, help, atlas, menu, win];
 const helpButton = get('help-toggle');
 const mapButton = get('map-toggle');
 const nearButton = get('near-button');
@@ -75,8 +85,10 @@ let playing = false;
 let currentRoom;
 let currentTarget;
 let transitioning = false;
+let origin;
 let dialogTrigger;
-let mapShown = true;
+let mapShown = readPreference('minimap', 'on') === 'on';
+let running = false;
 let joystickX = 0;
 let joystickZ = 0;
 const lookPointers = new Map();
@@ -86,10 +98,93 @@ let doorTap;
 
 bindSceneLabels(scene, get('labels-toggle'), markers);
 
+const progress = openProgress();
+const sound = makeSound();
+const shadowChoice = readPreference('shadows', '');
+const game = {
+  found: progress.bricks,
+  shadows: shadowChoice ? shadowChoice === 'on' : !compact.matches,
+  autoShadows: !shadowChoice,
+  onEvent(name, value) {
+    if (name === 'step' || name === 'jump') sound.play(name);
+    else if (name === 'land') sound.play('step');
+    else if (name === 'shadows') {
+      game.shadows = value;
+      showSwitch('shadows', value);
+    } else if (name === 'brick' && progress.collect(value)) {
+      showProgress();
+      coachDone('brick');
+      if (progress.complete) finishHunt();
+      else {
+        sound.play('brick');
+        say(`Mattoncino d’oro ${progress.bricks.size} di ${goldBricks.length}`);
+      }
+    }
+  },
+};
+
+const dialogOpen = () => dialogs.some(dialog => dialog.open);
+const showSwitch = (id, on) => get(id).setAttribute('aria-pressed', String(on));
+let toastTimer;
+function say(text) {
+  toast.textContent = text;
+  toast.classList.add('shown');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toast.classList.remove('shown');
+    toast.textContent = '';
+  }, 3200);
+}
+
+function showProgress() {
+  get('brick-total').textContent = `${progress.bricks.size}/${goldBricks.length}`;
+  get('gold').hidden = !progress.complete;
+}
+
+function finishHunt() {
+  sound.play('win');
+  world.celebrate();
+  setTimeout(() => {
+    if (!canPlay()) return say('Li hai trovati tutti! Piero d’oro ti aspetta nel menu.');
+    openDialog(win);
+  }, motion.matches ? 0 : 1700);
+}
+
+function visit(id) {
+  if (!progress.visit(id)) return;
+  say(progress.visited.size === pages.length ? 'Hai visitato tutte le pagine del sito!' : `Pagine visitate: ${progress.visited.size} di ${pages.length}`);
+}
+
+const touch = window.matchMedia('(pointer: coarse)');
+const lessons = [
+  ['move', () => touch.matches ? 'Appoggia il pollice a sinistra e trascina per camminare.' : 'Usa WASD o le frecce per camminare. Trascina con il mouse per guardarti intorno.'],
+  ['brick', () => 'Cerca un raggio dorato e raccogli il tuo primo mattoncino.'],
+  ['map', () => touch.matches ? 'Tocca «Mappa» per andare subito a Servizi, Portfolio e agli altri luoghi.' : 'Premi M o «Mappa» per andare subito a Servizi, Portfolio e agli altri luoghi.'],
+];
+let lesson = progress.toured ? lessons.length : 0;
+function showCoach() {
+  if (lesson === 1 && progress.bricks.size) lesson++;
+  coach.hidden = lesson >= lessons.length;
+  if (!coach.hidden) get('coach-text').textContent = lessons[lesson][1]();
+  else if (!progress.toured) progress.finishTour();
+}
+function coachDone(name) {
+  if (!playing || lessons[lesson]?.[0] !== name) return;
+  lesson++;
+  showCoach();
+}
+get('coach-skip').addEventListener('click', () => {
+  lesson = lessons.length;
+  showCoach();
+  scene.focus({ preventScroll: true });
+});
+showProgress();
+
 function showClassicView() {
   showIsland = false;
   stopMotion();
   world?.pause(true);
+  sound.hush(true);
   experience.hidden = true;
   classic.hidden = false;
 }
@@ -106,10 +201,11 @@ function anchorView() {
 }
 
 function displayFrame({ x, z, yaw, room, target, projections, speech }) {
+  const shown = clearLabels(projections);
   labels.forEach(({ marker, index, text }, i) => {
     const p = projections[i];
-    marker.hidden = !p?.visible;
-    if (!p?.visible) return;
+    marker.hidden = !shown.has(p);
+    if (marker.hidden) return;
     if (index.textContent !== p.number) index.textContent = p.number;
     if (text.data !== p.label) text.data = p.label;
     marker.classList.toggle('marker-zone', p.zone);
@@ -124,14 +220,15 @@ function displayFrame({ x, z, yaw, room, target, projections, speech }) {
   }
   if (currentRoom !== room) {
     roomStatus.textContent = room ? `Sei dentro: ${room.room}.` : 'Sei tornato all’esterno.';
-    locationTag.textContent = room ? room.room.toLocaleUpperCase('it') : 'PORTO 01 / SARDEGNA';
     scene.setAttribute('aria-label', room ? `Interno: ${room.room}` : 'Scenario dell’isola');
     exitButton.hidden = !room;
-    ambientButton.hidden = Boolean(room);
     minimap.hidden = Boolean(room) || !mapShown;
-    mapButton.hidden = Boolean(room);
     currentRoom = room;
   }
+  const spot = room ? room.room : playing ? placeName(x, z) : 'Isola di Piero';
+  if (locationTag.textContent !== spot) locationTag.textContent = spot;
+  if (origin === undefined) origin = { x, z };
+  else if (lesson === 0 && playing && Math.hypot(x - origin.x, z - origin.z) > 2) coachDone('move');
   if (!room) mapPlayer.setAttribute('transform', `translate(${mapX(x)} ${mapY(z)}) rotate(${yaw * -180 / Math.PI})`);
   compassNeedle.style.transform = `rotate(${yaw * 180 / Math.PI}deg)`;
   if (currentTarget === target) return;
@@ -153,6 +250,7 @@ function failWorld() {
 
 function enterIsland(focus = false) {
   showIsland = true;
+  sound.hush(false);
   experience.hidden = false;
   classic.hidden = true;
   if (!world && compact.matches) {
@@ -178,7 +276,9 @@ async function loadWorld(focus, fromStart = false) {
     world ??= createWorld(canvas, scene, displayFrame, motion, sceneQuality({
       compact: compact.matches, width: screen.width, height: screen.height,
       threads: navigator.hardwareConcurrency, memory: navigator.deviceMemory, dpr: window.devicePixelRatio,
-    }));
+    }), game);
+    world.setMood(mood);
+    if (progress.complete && golden) world.setGold(true);
     world.setAmbient(ambientEnabled);
     world.pause(false);
     start.disabled = false;
@@ -198,7 +298,7 @@ function updateMovement() {
     x += directions.get(code)[0];
     z += directions.get(code)[1];
   }
-  world?.move(Math.sign(x) * Math.min(1, Math.abs(x)), Math.sign(z) * Math.min(1, Math.abs(z)));
+  world?.move(Math.sign(x) * Math.min(1, Math.abs(x)), Math.sign(z) * Math.min(1, Math.abs(z)), running || Math.hypot(joystickX, joystickZ) > .97);
 }
 
 function resetJoystick() {
@@ -209,6 +309,7 @@ function resetJoystick() {
 
 function stopMotion() {
   keys.clear();
+  running = false;
   resetJoystick();
   lookPointers.clear();
   doorTap = undefined;
@@ -233,35 +334,60 @@ function openPanel(id, trigger, project) {
     get('panel-title').textContent = section.querySelector('h2').textContent;
     get('panel-content').replaceChildren(...Array.from(content.childNodes, node => node.cloneNode(true)));
   }
-  stopMotion();
-  world?.pause(true);
-  panel.showModal();
+  visit(id);
+  openDialog(panel);
 }
 
-panel.addEventListener('close', () => {
-  if (showIsland && !transitioning && !help.open) world?.pause(false);
-  const target = dialogTrigger && !dialogTrigger.hidden ? dialogTrigger : scene;
-  target.focus({ preventScroll: true });
+function openDialog(dialog) {
+  stopMotion();
+  world?.pause(true);
+  sound.hush(true);
+  dialog.showModal();
+}
+for (const dialog of dialogs) dialog.addEventListener('close', () => {
+  if (dialogOpen()) return;
+  sound.hush(!showIsland);
+  if (showIsland && !transitioning) world?.pause(false);
+  if (!showIsland) return;
+  const trigger = { panel: dialogTrigger, atlas: mapButton, menu: menuButton, help: menuButton }[dialog.id];
+  (trigger && !trigger.hidden && trigger.getClientRects().length ? trigger : scene).focus({ preventScroll: true });
 });
 
 helpButton.addEventListener('click', () => {
-  if (!canPlay()) return;
-  stopMotion();
-  world.pause(true);
-  help.showModal();
+  openDialog(help);
+  menu.close();
 });
-help.addEventListener('close', () => {
-  if (showIsland && !transitioning && !panel.open) world?.pause(false);
-  helpButton.focus({ preventScroll: true });
-});
-mapButton.addEventListener('click', () => {
-  mapShown = !mapShown;
-  minimap.hidden = !mapShown || Boolean(currentRoom);
-  mapButton.setAttribute('aria-pressed', String(mapShown));
-});
+menuButton.addEventListener('click', () => { if (canPlay()) openDialog(menu); });
 
-async function doorway(place) {
+const stopButtons = travelStops.map(stop => {
+  const item = document.createElement('li');
+  const button = document.createElement('button');
+  button.type = 'button';
+  const name = document.createElement('span');
+  name.textContent = stop.name;
+  const note = document.createElement('small');
+  button.append(name, note);
+  button.addEventListener('click', () => travel(stop));
+  item.append(button);
+  get(pages.includes(stop.id) ? 'atlas-pages' : 'atlas-zones').append(item);
+  return { stop, note };
+});
+function openAtlas() {
   if (!canPlay()) return;
+  coachDone('map');
+  get('atlas-progress').textContent = `Mattoncini d’oro: ${progress.bricks.size} di ${goldBricks.length} · Pagine visitate: ${progress.visited.size} di ${pages.length}`;
+  for (const { stop, note } of stopButtons) {
+    note.textContent = pages.includes(stop.id) ? progress.visited.has(stop.id) ? 'Visitata' : stop.room : '';
+  }
+  const map = get('map-svg').cloneNode(true);
+  map.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
+  map.removeAttribute('id');
+  get('atlas-map').replaceChildren(map);
+  openDialog(atlas);
+}
+mapButton.addEventListener('click', openAtlas);
+
+async function fade(change) {
   transitioning = true;
   stopMotion();
   world.pause(true);
@@ -269,8 +395,7 @@ async function doorway(place) {
   const cover = duration && doorFade.animate([{ opacity: 0 }, { opacity: 1 }], { duration, fill: 'forwards', easing: 'ease-out' });
   if (cover) await cover.finished;
   if (world && showIsland) {
-    if (place) world.enter(place);
-    else world.exit();
+    change();
     scene.focus({ preventScroll: true });
   }
   if (cover) {
@@ -279,7 +404,98 @@ async function doorway(place) {
     await uncover.finished;
   }
   transitioning = false;
-  if (showIsland && !panel.open && !help.open) world?.pause(false);
+  if (showIsland && !dialogOpen()) world?.pause(false);
+}
+
+function travel(stop) {
+  atlas.addEventListener('close', () => {
+    sound.play('door');
+    fade(() => world.travel(stop.key));
+  }, { once: true });
+  atlas.close();
+}
+
+get('minimap-toggle').addEventListener('click', () => {
+  mapShown = !mapShown;
+  minimap.hidden = !mapShown || Boolean(currentRoom);
+  savePreference('minimap', mapShown ? 'on' : 'off');
+  showSwitch('minimap-toggle', mapShown);
+});
+minimap.hidden = !mapShown;
+showSwitch('minimap-toggle', mapShown);
+
+let mood = readPreference('mood', 'day');
+const moodInputs = [...document.querySelectorAll('[name="mood"]')];
+if (!moodInputs.some(input => input.value === mood)) mood = 'day';
+for (const input of moodInputs) {
+  input.checked = input.value === mood;
+  input.addEventListener('change', () => {
+    mood = input.value;
+    savePreference('mood', mood);
+    world?.setMood(mood);
+  });
+}
+
+let soundOn = readPreference('sound', 'off') === 'on';
+showSwitch('sound', soundOn);
+get('sound').addEventListener('click', () => {
+  soundOn = !soundOn;
+  savePreference('sound', soundOn ? 'on' : 'off');
+  showSwitch('sound', soundOn);
+  sound.enable(soundOn);
+});
+showSwitch('shadows', game.shadows);
+get('shadows').addEventListener('click', () => {
+  game.shadows = !game.shadows;
+  game.autoShadows = false;
+  savePreference('shadows', game.shadows ? 'on' : 'off');
+  showSwitch('shadows', game.shadows);
+  world?.setShadows(game.shadows);
+});
+let golden = readPreference('gold', 'off') === 'on';
+showSwitch('gold', golden);
+get('gold').addEventListener('click', () => {
+  golden = !golden;
+  savePreference('gold', golden ? 'on' : 'off');
+  showSwitch('gold', golden);
+  world?.setGold(golden);
+});
+get('photo').addEventListener('click', async () => {
+  const image = await world.photo();
+  menu.close();
+  if (!image) return say('Non è stato possibile scattare la foto.');
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(image);
+  link.download = 'isola-di-piero.png';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+  say('Foto salvata tra i download');
+});
+get('restart').addEventListener('click', () => {
+  if (!window.confirm('Vuoi azzerare i mattoncini d’oro e le pagine visitate?')) return;
+  progress.restart();
+  golden = false;
+  savePreference('gold', 'off');
+  showSwitch('gold', false);
+  world?.setGold(false);
+  showProgress();
+  menu.close();
+  say('Progressi azzerati');
+});
+get('win-contact').addEventListener('click', () => {
+  win.addEventListener('close', () => openPanel('contatti', scene), { once: true });
+  win.close();
+});
+get('jump').addEventListener('click', () => { if (canPlay()) world.jump(); });
+
+async function doorway(place) {
+  if (!canPlay()) return;
+  sound.play('door');
+  await fade(() => {
+    if (place) world.enter(place);
+    else world.exit();
+  });
+  if (place) visit(place.id);
 }
 
 function interact(trigger) {
@@ -293,7 +509,7 @@ document.querySelectorAll('.destinations a').forEach(link => link.addEventListen
   if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   event.preventDefault();
   if (help.open) {
-    help.addEventListener('close', () => openPanel(link.hash.slice(1), helpButton), { once: true });
+    help.addEventListener('close', () => openPanel(link.hash.slice(1), menuButton), { once: true });
     help.close();
   } else openPanel(link.hash.slice(1), link);
 }));
@@ -320,11 +536,14 @@ start.addEventListener('click', async () => {
   controls.hidden = false;
   get('shell').classList.add('playing');
   world.play();
+  if (soundOn) sound.enable(true);
+  showCoach();
   scene.focus({ preventScroll: true });
 });
 document.querySelectorAll('.classic-link, .skip-link').forEach(link => link.addEventListener('click', event => {
   if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   showClassicView();
+  menu.close();
   classic.focus();
 }));
 returnButton.addEventListener('click', () => {
@@ -334,10 +553,15 @@ returnButton.addEventListener('click', () => {
 });
 
 function canPlay() {
-  return playing && showIsland && !transitioning && !panel.open && !help.open && !document.hidden;
+  return playing && showIsland && !transitioning && !dialogOpen() && !document.hidden;
 }
 
 window.addEventListener('keydown', event => {
+  if (event.key === 'Shift' && canPlay()) {
+    running = true;
+    updateMovement();
+    return;
+  }
   if (!canPlay() || !scene.contains(document.activeElement) || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
   if (scene.contains(document.activeElement) && ['+', '=', '-', '−'].includes(event.key)) {
     event.preventDefault();
@@ -346,6 +570,12 @@ window.addEventListener('keydown', event => {
     event.preventDefault();
     keys.add(event.code);
     updateMovement();
+  } else if (event.code === 'Space' && !document.activeElement.closest('button, a')) {
+    event.preventDefault();
+    if (!event.repeat) world.jump();
+  } else if (event.code === 'KeyM' && !event.repeat) {
+    event.preventDefault();
+    openAtlas();
   } else if (event.code === 'KeyE' && !event.repeat && currentTarget) {
     event.preventDefault();
     interact(document.activeElement === document.body ? scene : document.activeElement);
@@ -355,10 +585,11 @@ window.addEventListener('keydown', event => {
   }
 });
 window.addEventListener('keyup', event => {
-  if (keys.delete(event.code)) updateMovement();
+  if (event.key === 'Shift') running = false;
+  if (keys.delete(event.code) || event.key === 'Shift') updateMovement();
 });
 window.addEventListener('blur', stopMotion);
-document.addEventListener('visibilitychange', () => { if (document.hidden) stopMotion(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) stopMotion(); sound.hush(document.hidden || dialogOpen()); });
 
 function updateJoystick(point, x, z) {
   const radius = joystick.offsetWidth * .32;

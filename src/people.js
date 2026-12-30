@@ -58,6 +58,7 @@ function crowdBatch(capacity) {
     geometry.setAttribute('instanceLod', new InstancedBufferAttribute(new Float32Array(capacity), 1));
     const mesh = new InstancedMesh(geometry, material, capacity);
     mesh.frustumCulled = false;
+    mesh.castShadow = true;
     mesh.matrixAutoUpdate = false;
     mesh.count = 0;
     group.add(mesh);
@@ -217,6 +218,8 @@ function skeleton(batch, palette, pose, detail, style) {
 
 const identity = new Matrix4();
 const playerPalette = ['#ffca27', '#493732', '#c32926', '#1b5380', '#202332', 'captain'];
+const playerColors = [...playerPalette];
+const goldColors = ['#ffd54a', '#d99a12', '#f5b81c', '#e0a010', '#b87a08', 'captain'];
 const playerStyle = { age: 'adult', hair: 'wave', iris: '#596b5a' };
 
 export function makePlayer() {
@@ -238,7 +241,10 @@ export function makePlayer() {
   }
   pose(0, 0, 0);
   batch.group.scale.setScalar(1.08);
-  return { player: batch.group, pose };
+  function gild(on) {
+    playerPalette.splice(0, playerPalette.length, ...(on ? goldColors : playerColors));
+  }
+  return { player: batch.group, pose, gild };
 }
 
 const cast = [

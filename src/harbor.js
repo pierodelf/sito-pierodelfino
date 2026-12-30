@@ -14,7 +14,7 @@ export const waveHeight = `
       + .025 * sin(p.y * 1.06 - p.x * .20 - t * 1.07);
   }`;
 
-function sea(scene) {
+function sea(scene, light) {
   const geometry = new PlaneGeometry(480, 480, 64, 64).rotateX(-Math.PI / 2);
   const positions = geometry.attributes.position;
   const edges = new Float32Array(positions.count);
@@ -37,6 +37,7 @@ function sea(scene) {
       shallow: { value: new Color('#5cd6e7') },
       wake: { value: new Color('#d5f8ff') },
       haze: { value: scene.background },
+      light,
     },
     vertexShader: `
       uniform float t;
@@ -55,7 +56,7 @@ function sea(scene) {
         gl_Position = projectionMatrix * view;
       }`,
     fragmentShader: `
-      uniform float t;
+      uniform float t, light;
       uniform vec3 deep, shallow, wake, haze;
       varying vec2 seaPoint;
       varying float depth;
@@ -71,6 +72,7 @@ function sea(scene) {
         color *= 1. - (.23 * seam + .08 * mod(dot(floor(p * .35), vec2(1.)), 2.)) * grid;
         float glint = .08 * sin(p.x * .17 + p.y * .29 - t * .9) + .1;
         color = mix(color, wake, glint + .24 * bevel * grid);
+        color *= light;
         color = mix(color, haze, smoothstep(78., 210., depth));
         gl_FragColor = vec4(color, mix(.87, 1., smoothstep(18., 108., depth)));
         #include <colorspace_fragment>
@@ -150,7 +152,7 @@ function flock(scene, total) {
       const local = i % 3;
       const angle = group * 2.05 + .42 + t * (.17 + group * .025) - local * .078;
       const radius = (group === 0 ? 30 : group === 1 ? 41 : 22) + local * 1.65;
-      bird.position.set(Math.cos(angle) * radius - 1, 5.35 + group * 2.19 + local * .45 + .48 * Math.sin(angle * 2 + i), Math.sin(angle) * radius);
+      bird.position.set(Math.cos(angle) * radius - 1, 9.4 + group * 2.19 + local * .45 + .48 * Math.sin(angle * 2 + i), Math.sin(angle) * radius);
       bird.rotation.set(.07, -angle, -.17);
       bird.updateMatrix();
       transform.position.set(0, 0, 0);
@@ -173,8 +175,8 @@ function flock(scene, total) {
   };
 }
 
-export function makeHarbor(scene, birdCount = 9) {
-  const time = sea(scene);
+export function makeHarbor(scene, birdCount = 9, light = { value: 1 }) {
+  const time = sea(scene, light);
   const boats = mooredBoats(scene);
   const sail = makeShips(scene);
   const fly = flock(scene, birdCount);
