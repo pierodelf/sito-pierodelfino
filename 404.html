@@ -16,8 +16,8 @@
     <meta property="og:image:alt" content="Logo Piero Delfino Webmaster">
     <meta name="theme-color" content="#252e28">
     <link rel="icon" href="/sito-pierodelfino/isola.svg" type="image/svg+xml">
-    <script type="module" crossorigin src="/sito-pierodelfino/assets/index-CIB2AIZM.js"></script>
-    <link rel="stylesheet" crossorigin href="/sito-pierodelfino/assets/index-DfjT2JwB.css">
+    <script type="module" crossorigin src="/sito-pierodelfino/assets/index-veilBLD-.js"></script>
+    <link rel="stylesheet" crossorigin href="/sito-pierodelfino/assets/index-dt78G_pl.css">
   </head>
   <body>
     <a class="skip-link" href="#versione-classica">Vai ai contenuti</a>
@@ -34,11 +34,9 @@
           <div class="scene" id="scene" role="region" tabindex="-1" aria-label="Scenario dell’isola">
             <canvas id="world" aria-hidden="true"></canvas>
             <p id="loading" class="loading" role="status" hidden>Preparazione dell’isola…</p>
-            <div class="world-tag"><span aria-hidden="true"></span> <b id="world-location">PORTO 01 / SARDEGNA</b></div>
+            <div class="world-tag"><span aria-hidden="true"></span> <b id="world-location">Isola di Piero</b></div>
             <p class="sr-only" id="room-status" role="status"></p>
             <div class="scene-actions">
-              <button type="button" class="scene-action" id="ambient" aria-pressed="true"><span class="control-icon" aria-hidden="true">≈</span><span class="control-copy">Animazioni ambientali</span></button>
-              <button type="button" class="scene-action" id="labels-toggle" aria-pressed="true" aria-keyshortcuts="L"><span class="control-icon" aria-hidden="true">Aa</span><span class="control-copy">Etichette</span></button>
               <button type="button" class="scene-action" id="exit-room" hidden><span aria-hidden="true">↪</span> <span class="control-copy">Esci dal locale</span></button>
             </div>
             <div id="markers" aria-hidden="true"></div>
@@ -47,11 +45,12 @@
               <span>N</span><b id="compass-needle">↑</b>
             </div>
             <div class="game-controls" id="game-controls" hidden>
+              <p class="brick-count" id="brick-count"><span class="brick-icon" aria-hidden="true"></span><span class="sr-only">Mattoncini d’oro trovati: </span><b id="brick-total">0/20</b></p>
               <div class="game-nav">
-                <a class="classic-link" href="#versione-classica">Versione classica</a>
-                <button type="button" id="help-toggle" aria-label="Guida di bordo">?</button>
-                <button type="button" id="map-toggle" aria-pressed="true" aria-controls="minimap">Mappa</button>
+                <button type="button" id="map-toggle" aria-haspopup="dialog" aria-keyshortcuts="M">Mappa</button>
+                <button type="button" id="menu-toggle" aria-haspopup="dialog">Menu</button>
               </div>
+              <button type="button" class="jump-button" id="jump" aria-keyshortcuts="Space">Salta</button>
               <div class="joystick" id="joystick" aria-hidden="true"><div id="stick"></div></div>
               <div class="look-buttons" role="group" aria-label="Ruota la visuale">
                 <button type="button" data-look="-1" aria-label="Ruota la visuale a sinistra">↶</button>
@@ -63,12 +62,17 @@
               </div>
               <button type="button" class="near-button" id="near-button" hidden></button>
             </div>
+            <div class="coach" id="coach" hidden>
+              <p id="coach-text" role="status"></p>
+              <button type="button" id="coach-skip">Chiudi guida</button>
+            </div>
+            <p class="toast" id="toast" role="status"></p>
             <div class="door-fade" id="door-fade" aria-hidden="true"></div>
           </div>
           <div class="intro" id="intro">
-            <p class="eyebrow"><span class="index">01</span> EDIZIONE ESPLORABILE</p>
+            <p class="eyebrow"><span class="index">01</span> GIOCO ESPLORABILE A MATTONCINI</p>
             <h1>L’isola <em>di Piero.</em></h1>
-            <p class="intro-copy">Un porto sardo immaginario ai tempi dei pirati. Tra tre velieri all’ormeggio e un mercato in subbuglio, scopri i progetti e i servizi web di Piero Delfino.</p>
+            <p class="intro-copy">Un porto sardo di mattoncini ai tempi dei pirati. Entra negli edifici per scoprire progetti e servizi web di Piero Delfino, e trova i 20 mattoncini d’oro nascosti sull’isola.</p>
             <button type="button" class="primary" id="start" disabled>Esplora l’isola <span aria-hidden="true">↗</span></button>
             <p class="intro-tip"><span aria-hidden="true">◇</span> Niente da scaricare. Si gioca nel browser.</p>
           </div>
@@ -85,7 +89,8 @@
         <div class="field-guide">
           <div class="help-copy">
             <p class="eyebrow">GUIDA DI BORDO</p>
-            <p><span class="desktop-help"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> o frecce per muoverti · trascina per ruotare · con la visuale attiva, usa la rotella, il trackpad o <kbd>+</kbd>/<kbd>−</kbd> per lo zoom e <kbd>L</kbd> per mostrare o nascondere le etichette · <kbd>E</kbd> per entrare e interagire · <kbd>Esc</kbd> per uscire</span><span class="touch-help">Tocca a sinistra e trascina il joystick per muoverti; trascina a destra per ruotare. Usa due dita o i pulsanti + e − per lo zoom. Per interagire usa il pulsante in basso a destra o, vicino a una porta, tocca due volte lo scenario a destra. «Aa» mostra o nasconde le etichette.</span></p>
+            <p><span class="desktop-help"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> o frecce per muoverti · trascina per ruotare · con la visuale attiva, usa la rotella, il trackpad o <kbd>+</kbd>/<kbd>−</kbd> per lo zoom e <kbd>L</kbd> per mostrare o nascondere le etichette · <kbd>E</kbd> per entrare e interagire · <kbd>Esc</kbd> per uscire · <kbd>Spazio</kbd> per saltare · <kbd>Maiusc</kbd> per correre · <kbd>M</kbd> per la mappa</span><span class="touch-help">Tocca a sinistra e trascina il joystick per muoverti; trascina a destra per ruotare. Usa due dita o i pulsanti + e − per lo zoom. Per interagire usa il pulsante in basso a destra o, vicino a una porta, tocca due volte lo scenario a destra. Spingi il joystick fino in fondo per correre. «Mappa» ti porta subito in un luogo; in «Menu» trovi luce, suoni, etichette e versione classica.</span></p>
+            <p>Sull’isola ci sono 20 mattoncini d’oro: li riconosci dal raggio di luce. Passaci sopra per raccoglierli. I progressi restano salvati in questo browser.</p>
             <p>A ovest, tra le case basse ispirate a San Salvatore di Sinis, cerca i cartelli nella piazza, vicino alla chiesetta e alla fontana. Le insegne riportano i titoli delle pagine del sito. L’Osteria è poco a sud-ovest della piazza; la Taverna è sul lato ovest del mercato. Puoi entrare in entrambe dalla porta.</p>
             <p>A sud trovi il mercato e il molo dei velieri. A est, oltre il cantiere navale e la spiaggia, puoi percorrere la passerella del Trabocco delle Vele. Il Trabocco degli Ulivi è a ovest, oltre la piazza e l’uliveto.</p>
             <p>Dal belvedere a nord-ovest, prosegui verso nord-est per il Nuraghe del Colle, le capanne e il pozzo sacro. Un secondo nuraghe e una tomba dei giganti si trovano a est, a nord del cantiere navale. La cala del relitto è a nord; vigneto e mulino sono a nord-est.</p>
@@ -207,6 +212,57 @@
         <form method="dialog"><button class="panel-close" autofocus>Chiudi <span aria-hidden="true">×</span></button></form>
       </div>
       <div id="help-content"></div>
+    </dialog>
+    <dialog id="atlas" aria-labelledby="atlas-title">
+      <div class="panel-bar">
+        <h2 id="atlas-title">Mappa dell’isola</h2>
+        <form method="dialog"><button class="panel-close" autofocus>Chiudi <span aria-hidden="true">×</span></button></form>
+      </div>
+      <p class="atlas-progress" id="atlas-progress"></p>
+      <div class="atlas-body">
+        <div class="atlas-map" id="atlas-map" aria-hidden="true"></div>
+        <div>
+          <h3>Pagine del sito</h3>
+          <ul class="stops" id="atlas-pages"></ul>
+          <h3>Luoghi dell’isola</h3>
+          <ul class="stops" id="atlas-zones"></ul>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="menu" aria-labelledby="menu-title">
+      <div class="panel-bar">
+        <h2 id="menu-title">Menu</h2>
+        <form method="dialog"><button class="panel-close" autofocus>Chiudi <span aria-hidden="true">×</span></button></form>
+      </div>
+      <fieldset class="moods">
+        <legend>Luce</legend>
+        <label><input type="radio" name="mood" value="day" checked> <span>Giorno</span></label>
+        <label><input type="radio" name="mood" value="sunset"> <span>Tramonto</span></label>
+        <label><input type="radio" name="mood" value="night"> <span>Notte</span></label>
+      </fieldset>
+      <div class="switches">
+        <button type="button" id="sound" aria-pressed="false">Suoni</button>
+        <button type="button" id="labels-toggle" aria-pressed="true" aria-keyshortcuts="L">Etichette</button>
+        <button type="button" id="ambient" aria-pressed="true">Animazioni ambientali</button>
+        <button type="button" id="shadows" aria-pressed="true">Ombre</button>
+        <button type="button" id="minimap-toggle" aria-pressed="true">Minimappa</button>
+        <button type="button" id="gold" aria-pressed="false" hidden>Piero d’oro</button>
+      </div>
+      <div class="menu-actions">
+        <button type="button" id="photo">Scatta una foto</button>
+        <button type="button" id="help-toggle" aria-haspopup="dialog">Guida di bordo</button>
+        <a class="classic-link" href="#versione-classica">Versione classica</a>
+        <button type="button" id="restart">Azzera i progressi</button>
+      </div>
+    </dialog>
+    <dialog id="win" aria-labelledby="win-title">
+      <h2 id="win-title">Li hai trovati tutti!</h2>
+      <p>Hai raccolto i 20 mattoncini d’oro. Dal menu ora puoi trasformare il personaggio in Piero d’oro.</p>
+      <p>Hai un progetto da costruire? Parliamone.</p>
+      <div class="menu-actions">
+        <button type="button" class="primary" id="win-contact">Vai ai contatti</button>
+        <form method="dialog"><button class="panel-close">Continua a esplorare</button></form>
+      </div>
     </dialog>
   </body>
 </html>
